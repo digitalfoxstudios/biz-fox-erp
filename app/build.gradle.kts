@@ -14,9 +14,9 @@ android {
         minSdk = 23
         // Keep the installer compatibility profile conservative for Android 11 devices.
         targetSdk = 32
-        versionCode = 18
-        versionName = "1.3.4"
-        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.4\"")
+        versionCode = 19
+        versionName = "1.3.5"
+        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.5\"")
         buildConfigField("String", "APP_NAME", "\"Biz FOX ERP\"")
         buildConfigField("String", "RELEASE_ASSET", "\"biz-fox-erp.apk\"")
     }
