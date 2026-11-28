@@ -12,10 +12,10 @@ android {
     defaultConfig {
         applicationId = "com.digitalfox.bizfoxerp"
         minSdk = 23
-        targetSdk = 35
-        versionCode = 16
-        versionName = "1.3.2"
-        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.2\"")
+        targetSdk = 32
+        versionCode = 19
+        versionName = "1.3.6"
+        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.6\"")
         buildConfigField("String", "APP_NAME", "\"Biz FOX ERP\"")
         buildConfigField("String", "RELEASE_ASSET", "\"biz-fox-erp.apk\"")
     }
