@@ -12,11 +12,10 @@ android {
     defaultConfig {
         applicationId = "com.digitalfox.bizfoxerp"
         minSdk = 23
-        // Keep the installer compatibility profile conservative for Android 11 devices.
         targetSdk = 32
         versionCode = 19
-        versionName = "1.3.5"
-        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.5\"")
+        versionName = "1.3.6"
+        buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.6\"")
         buildConfigField("String", "APP_NAME", "\"Biz FOX ERP\"")
         buildConfigField("String", "RELEASE_ASSET", "\"biz-fox-erp.apk\"")
     }
@@ -27,10 +26,6 @@ android {
             storePassword = releaseStorePassword
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
-            // Explicitly produce the broadly compatible v1 + v2 signed APK.
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = false
         }
     }
     buildTypes {
@@ -44,5 +39,4 @@ android {
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.biometric:biometric:1.1.0")
 }
