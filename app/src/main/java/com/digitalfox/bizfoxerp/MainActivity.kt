@@ -4,9 +4,6 @@ import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
 import android.os.Handler
 import android.os.Looper
 import android.Manifest
@@ -69,8 +66,6 @@ class MainActivity : Activity() {
     private var pendingPrintTitle: String? = null
     private var activePrintJob: PrintJob? = null
     private var printingDocument = false
-    private var biometricPrompt: BiometricPrompt? = null
-    private val biometricPrefs by lazy { getSharedPreferences("bizfox_security", Context.MODE_PRIVATE) }
     private val appUrl = BuildConfig.APP_URL
     private var lastAppUrl = BuildConfig.APP_URL
     private val releasesApi = "https://api.github.com/repos/digitalfoxstudios/biz-fox-erp/releases/latest"
@@ -224,18 +219,6 @@ class MainActivity : Activity() {
         root.addView(splash, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         if (savedInstanceState == null) web.loadUrl(appUrl) else web.restoreState(savedInstanceState)
-        if (biometricPrefs.getBoolean("enabled", false)) {
-            val lock = TextView(this).apply {
-                text = "Biz FOX ERP\n\nVerify your fingerprint to unlock"
-                textSize = 20f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.rgb(16, 24, 39))
-                setOnClickListener { showBiometricUnlock(this@MainActivity, root) }
-            }
-            root.addView(lock, FrameLayout.LayoutParams(-1, -1))
-            showBiometricUnlock(this, root)
-        }
         Handler(Looper.getMainLooper()).postDelayed({
             if (!isFinishing) {
                 root.removeView(splash)
@@ -244,57 +227,6 @@ class MainActivity : Activity() {
                 }
             }
         }, 3000L)
-    }
-
-    private fun biometricAvailable(): Boolean =
-        BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-
-    private fun offerBiometricSetup(force: Boolean = false) {
-        if (!biometricAvailable()) {
-            if (force) Toast.makeText(this, "Set up a fingerprint in Android Settings first.", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!force && biometricPrefs.getBoolean("prompted", false)) return
-        biometricPrefs.edit().putBoolean("prompted", true).apply()
-        val enabled = biometricPrefs.getBoolean("enabled", false)
-        AlertDialog.Builder(this)
-            .setTitle(if (enabled) "Fingerprint unlock" else "Enable fingerprint unlock?")
-            .setMessage(if (enabled) "Fingerprint unlock is currently enabled." else "Use your phone's enrolled fingerprint to unlock Biz FOX ERP on future app launches. Fingerprint data stays on your device.")
-            .setNegativeButton(if (enabled) "Turn off" else "Not now") { _, _ -> if (enabled) biometricPrefs.edit().putBoolean("enabled", false).apply() }
-            .setPositiveButton(if (enabled) "Keep enabled" else "Enable") { _, _ ->
-                biometricPrefs.edit().putBoolean("enabled", true).apply()
-                Toast.makeText(this, "Fingerprint unlock enabled.", Toast.LENGTH_SHORT).show()
-            }.show()
-    }
-
-    private fun showBiometricUnlock(activity: Activity, root: FrameLayout) {
-        if (!biometricAvailable()) {
-            biometricPrefs.edit().putBoolean("enabled", false).apply()
-            AlertDialog.Builder(this).setTitle("Fingerprint unavailable")
-                .setMessage("Fingerprint authentication is unavailable. Continue and sign in normally.")
-                .setPositiveButton("Continue") { _, _ -> root.getChildAt(root.childCount - 1)?.let { root.removeView(it) } }.show()
-            return
-        }
-        val executor = ContextCompat.getMainExecutor(this)
-        biometricPrompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                root.getChildAt(root.childCount - 1)?.let { root.removeView(it) }
-            }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON || errorCode == BiometricPrompt.ERROR_USER_CANCELED) {
-                    biometricPrefs.edit().putBoolean("enabled", false).apply()
-                    root.getChildAt(root.childCount - 1)?.let { root.removeView(it) }
-                    Toast.makeText(this@MainActivity, "Fingerprint unlock turned off.", Toast.LENGTH_LONG).show()
-                } else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
-            }
-        })
-        val prompt = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Biz FOX ERP")
-            .setSubtitle("Verify your fingerprint")
-            .setNegativeButtonText("Turn off fingerprint unlock")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .build()
-        biometricPrompt?.authenticate(prompt)
     }
 
     private fun isNetworkAvailable(): Boolean {
@@ -337,8 +269,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun backHandled() { runOnUiThread { backPressPending = false } }
         @JavascriptInterface fun exitOnBack() { runOnUiThread { showExitConfirmation() } }
         @JavascriptInterface fun printHtml(html: String, title: String) { runOnUiThread { printHtmlDocument(html, title) } }
-        @JavascriptInterface fun onLoginSuccess() { runOnUiThread { offerBiometricSetup() } }
-        @JavascriptInterface fun manageBiometricUnlock() { runOnUiThread { offerBiometricSetup(force = true) } }
     }
 
     private fun showExitConfirmation() {

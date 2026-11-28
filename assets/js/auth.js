@@ -41,7 +41,6 @@ form.addEventListener("submit",async event=>{
  const {data,error}=await supabase.auth.signInWithPassword({email:loginEmail(identity),password});
  submit.disabled=false;submit.textContent="Sign in securely";
  if(error){setMessage("Incorrect email/username or password. Please check your details.","error");return;}
- try{window.BizFoxAndroid?.onLoginSuccess?.();}catch{}
  await routeUser(data.user);
 });
 supabase.auth.getSession().then(async({data,error})=>{
