@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "com.digitalfox.bizfoxerp"
         minSdk = 23
-        targetSdk = 32
+        targetSdk = 35
         versionCode = 19
         versionName = "1.3.6"
         buildConfigField("String", "APP_URL", "\"https://digitalfoxstudios.github.io/biz-fox-erp/?nativeVersion=1.3.6\"")
