@@ -248,14 +248,14 @@ async function renderDataTable(config){
   table.querySelectorAll("[data-create-staff-login]").forEach(button=>button.addEventListener("click",async()=>{
    const employee=data.find(item=>item.id===button.dataset.createStaffLogin);if(!employee)return;
    const username=prompt("Create a username for "+employee.full_name+":");if(username===null)return;
-   const password=prompt("Set an 8-digit numeric password for "+employee.full_name+":");if(password===null)return;
+   const password=prompt("Set a temporary password (minimum 8 characters) for "+employee.full_name+":");if(password===null)return;
    if(!/^[a-zA-Z0-9._-]{3,32}$/.test(username.trim())){showMessage("Username must be 3-32 characters using letters, numbers, dot, underscore or hyphen.");return;}
-   if(!/^[0-9]{8}$/.test(password)){showMessage("Password must contain exactly 8 digits.");return;}
+   if(password.length<8||password.length>72){showMessage("Password must be between 8 and 72 characters.");return;}
    if(!confirm("Save credentials for "+employee.full_name+"? Share the password securely."))return;
    button.disabled=true;button.textContent="Saving credentials...";
    const {data:result,error}=await supabase.functions.invoke("admin-create-staff",{body:{organization_id:currentOrg.id,employee_id:employee.id,username:username.trim().toLowerCase(),password}});
    if(error||result?.error){showMessage("Staff credentials could not be saved: "+(result?.error||error?.message||"Unknown error"));button.disabled=false;button.textContent="Create username & password";return;}
-   showMessage("Staff login created. Username: "+result.username+". Give the employee their 8-digit password securely.");
+   showMessage("Staff login created. Username: "+result.username+". Give the employee their temporary password securely.");
    await renderDataTable(config);
   }));
   table.querySelectorAll("[data-edit-record]").forEach(button=>button.addEventListener("click",()=>{
@@ -562,8 +562,8 @@ async function openSalesWorkspace(initialTab="customers"){
    const customer=data.find(item=>item.id===button.dataset.customerLogin);if(!customer)return;
    const username=prompt("Set customer username (4–32 characters; letters, numbers, dot, underscore or hyphen):",customer.portal_username||"");if(username===null)return;
    const normalized=username.trim().toLowerCase();if(!/^[a-z0-9._-]{4,32}$/.test(normalized)){showMessage("Username must be 4–32 characters and use only letters, numbers, dot, underscore or hyphen.");return;}
-   const password=prompt("Set temporary password (minimum 10 characters) for "+customer.customer_name+":");if(password===null)return;
-   if(password.length<10||password.length>72){showMessage("Password must be between 10 and 72 characters.");return;}
+   const password=prompt("Set temporary password (minimum 8 characters) for "+customer.customer_name+":");if(password===null)return;
+   if(password.length<8||password.length>72){showMessage("Password must be between 8 and 72 characters.");return;}
    if(!confirm("Create customer portal access for '"+normalized+"'? The customer must create a new password at first sign-in."))return;
    button.disabled=true;button.textContent="Saving access…";
    const {data:result,error}=await supabase.functions.invoke("admin-create-customer",{body:{organization_id:currentOrg.id,customer_id:customer.id,username:normalized,password}});
