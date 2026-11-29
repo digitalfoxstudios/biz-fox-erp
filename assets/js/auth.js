@@ -12,15 +12,21 @@ const setMessage=(value,kind="")=>{message.textContent=value;message.className="
 function loginEmail(identity){return identity.includes("@")?identity:identity+STAFF_SUFFIX;}
 async function routeUser(user){
  if(routing)return;
- if(user.app_metadata?.force_password_change===true){location.replace("./change-password.html");return;}
  routing=true;
  const {data:members,error}=await supabase.from("organization_members").select("role").eq("user_id",user.id).eq("status","active");
  if(error){routing=false;setMessage("We could not verify your access. Please try again.","error");return;}
  const roles=(members||[]).map(row=>row.role);
+ // Admins must never be forced through the employee/customer password setup.
  if(roles.some(role=>["owner","admin","manager"].includes(role))){location.replace("./index.html");return;}
- if(roles.includes("staff")){location.replace("./staff.html");return;}
+ if(roles.includes("staff")){
+  if(user.app_metadata?.force_password_change===true){location.replace("./change-password.html");return;}
+  location.replace("./staff.html");return;
+ }
  const {data:customer,error:customerError}=await supabase.from("customers").select("id").eq("user_id",user.id).maybeSingle();
- if(!customerError&&customer){location.replace("./customer.html");return;}
+ if(!customerError&&customer){
+  if(user.app_metadata?.force_password_change===true){location.replace("./change-password.html");return;}
+  location.replace("./customer.html");return;
+ }
  const {data:platformAdmin}=await supabase.from("platform_super_admins").select("user_id").eq("user_id",user.id).maybeSingle();
  if(platformAdmin){location.replace("./setup-company.html");return;}
  await supabase.auth.signOut();
