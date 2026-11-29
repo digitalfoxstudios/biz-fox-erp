@@ -38,7 +38,7 @@ async function boot(user){
  const ids=allowed.map(m=>m.organization_id);
  const {data:orgs,error:orgError}=await supabase.from("organizations").select("id,name").in("id",ids).order("name");
  if(orgError||!orgs?.length){showNoAccess("Your organization could not be loaded. Contact your office manager.");return;}
- staffOrganizations=orgs;currentOrg=orgs[0];
+ staffOrganizations=orgs;currentOrg=orgs[0];window.BizFoxPushSync?.();
  const {data:employee}=await supabase.from("employees").select("id,full_name,employee_code,designation,phone").eq("organization_id",currentOrg.id).eq("user_id",user.id).eq("employment_status","active").maybeSingle();currentEmployee=employee||null;portal.hidden=false;
  $("staffGreeting").textContent=user.user_metadata?.full_name||user.user_metadata?.name||"My workspace";
  $("staffOrgName").textContent=currentOrg.name+" · Employee account";
