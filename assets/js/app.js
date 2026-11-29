@@ -537,13 +537,14 @@ async function openSalesWorkspace(initialTab="customers"){
   }));
   tabContent.querySelectorAll("[data-customer-login]").forEach(button=>button.addEventListener("click",async()=>{
    const customer=data.find(item=>item.id===button.dataset.customerLogin);if(!customer)return;
-   const password=prompt("Set a temporary customer portal password (10–72 characters) for "+customer.customer_name+":");if(password===null)return;
+   const username=prompt("Create a customer username (4–32 characters; letters, numbers, dot, underscore or hyphen):",customer.portal_username||"");if(username===null)return;
+   const password=prompt("Set a temporary password (10–72 characters) for "+customer.customer_name+":");if(password===null)return;
    if(password.length<10||password.length>72){showMessage("Password must be between 10 and 72 characters.");return;}
-   if(!confirm("Create customer portal access for "+customer.email+"? Share the temporary password securely."))return;
+   if(!confirm("Create customer login for username '"+username.trim().toLowerCase()+"'? Share these credentials securely with the customer."))return;
    button.disabled=true;button.textContent="Creating access…";
-   const {data:result,error}=await supabase.functions.invoke("admin-create-customer",{body:{organization_id:currentOrg.id,customer_id:customer.id,password}});
-   if(error||result?.error){showMessage("Customer access could not be created: "+(result?.error||error?.message||"Unknown error"));button.disabled=false;button.textContent=customer.user_id?"Reset portal password":"Create portal login";return;}
-   showMessage("Customer portal access created for "+result.email+". Share the temporary password securely.");await renderCustomers();
+   const {data:result,error}=await supabase.functions.invoke("admin-create-customer",{body:{organization_id:currentOrg.id,customer_id:customer.id,username,password}});
+   if(error||result?.error){showMessage("Customer access could not be created: "+(result?.error||error?.message||"Unknown error"));button.disabled=false;button.textContent=customer.user_id?"Reset portal login":"Create portal login";return;}
+   showMessage("Customer login created. Username: "+result.username+". Share the temporary password securely.");await renderCustomers();
   }));
  }
  async function renderDocuments(kind){
