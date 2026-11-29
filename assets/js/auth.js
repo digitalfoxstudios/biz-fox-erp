@@ -6,6 +6,7 @@ const forgot=document.getElementById("forgotPassword");
 const APP_URL="https://digitalfoxstudios.github.io/biz-fox-erp/";
 const RESET_URL=APP_URL+"reset-password.html";
 const STAFF_SUFFIX="@staff.bizfox.invalid";
+const CUSTOMER_SUFFIX="@customer.bizfox.invalid";
 let routing=false;
 const setMessage=(value,kind="")=>{message.textContent=value;message.className="form-message "+kind;};
 function loginEmail(identity){return identity.includes("@")?identity:identity+STAFF_SUFFIX;}
@@ -38,10 +39,15 @@ form.addEventListener("submit",async event=>{
  submit.disabled=true;submit.textContent="Signing in…";setMessage("");
  const identity=form.elements.identity.value.trim().toLowerCase();
  const password=form.elements.password.value;
- const {data,error}=await supabase.auth.signInWithPassword({email:loginEmail(identity),password});
+ let result;
+ if(identity.includes("@")) result=await supabase.auth.signInWithPassword({email:identity,password});
+ else {
+  result=await supabase.auth.signInWithPassword({email:identity+CUSTOMER_SUFFIX,password});
+  if(result.error)result=await supabase.auth.signInWithPassword({email:identity+STAFF_SUFFIX,password});
+ }
  submit.disabled=false;submit.textContent="Sign in securely";
- if(error){setMessage("Incorrect email/username or password. Please check your details.","error");return;}
- await routeUser(data.user);
+ if(result.error){setMessage("Incorrect email/username or password. Please check your details.","error");return;}
+ await routeUser(result.data.user);
 });
 supabase.auth.getSession().then(async({data,error})=>{
  if(error){setMessage("Could not restore your session. Please sign in again.","error");return;}
