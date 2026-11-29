@@ -259,7 +259,12 @@ window.fetch = async (input, init = {}) => {
   }
 
   if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
-    try { const response = await nativeFetch(input, init); serverReachable = true; return response; }
+    try {
+      const response = await nativeFetch(input, init);
+      serverReachable = true;
+      if (response.ok && method !== "DELETE") void notifyBizFoxPushMutation(url, method, init.body, response.clone());
+      return response;
+    }
     catch (error) {
       serverReachable = false;
       await setOfflineState();
@@ -281,3 +286,62 @@ window.fetch = async (input, init = {}) => {
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
 });
+
+
+async function notifyBizFoxPushMutation(url, method, requestBody, response) {
+  try {
+    const table = url.pathname.split("/").pop();
+    if (table !== "tasks" && table !== "chat_messages") return;
+    const payload = typeof requestBody === "string" ? JSON.parse(requestBody) : null;
+    if (table === "tasks" && (!payload || !("assigned_to" in payload))) return;
+    if (table === "chat_messages" && method !== "POST") return;
+    let returned = null;
+    try { returned = await response.json(); } catch {}
+    const row = Array.isArray(returned) ? returned[0] : returned;
+    let id = row?.id || payload?.id || null;
+    if (!id && method === "PATCH") id = url.searchParams.get("id")?.replace(/^eq\./, "") || null;
+    if (!id) return;
+    const sessionResult = await supabase.auth.getSession();
+    if (!sessionResult.data?.session) return;
+    const action = table === "tasks" ? "task_event" : "chat_event";
+    const args = table === "tasks" ? { action, task_id: id } : { action, message_id: id };
+    const { error } = await supabase.functions.invoke("bizfox-push", { body: args });
+    if (error) console.warn("Biz FOX push notification could not be sent", error.message);
+  } catch (error) {
+    console.warn("Biz FOX push notification dispatch skipped", error);
+  }
+}
+
+async function syncBizFoxPushDevice() {
+  try {
+    const token = window.BizFoxAndroid?.getPushToken?.();
+    if (!token || token.length < 40) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const session = sessionData?.session;
+    if (!session?.user) return;
+    const { data: membership, error: membershipError } = await supabase
+      .from("organization_members")
+      .select("organization_id")
+      .eq("user_id", session.user.id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+    if (membershipError || !membership?.organization_id) return;
+    const { error } = await supabase.functions.invoke("bizfox-push", {
+      body: {
+        action: "register",
+        token,
+        organization_id: membership.organization_id,
+        device_label: "Biz FOX Android"
+      }
+    });
+    if (error) console.warn("Biz FOX device registration failed", error.message);
+  } catch (error) {
+    console.warn("Biz FOX device registration skipped", error);
+  }
+}
+window.BizFoxPushSync = syncBizFoxPushDevice;
+supabase.auth.onAuthStateChange(() => {
+  window.setTimeout(() => { void syncBizFoxPushDevice(); }, 250);
+});
+window.addEventListener("load", () => { void syncBizFoxPushDevice(); });
