@@ -36,8 +36,10 @@ form.addEventListener("submit",async event=>{
  try{
   const {data,error}=await supabase.functions.invoke("customer-change-password",{body:{password}});
   if(error||!data?.success)throw new Error(data?.error||error?.message||"Could not update your password.");
-  const refreshed=await supabase.auth.refreshSession();if(refreshed.error)throw refreshed.error;
-  setMessage("Password updated. Opening your workspace…","success");setTimeout(()=>location.replace(destination),700);
+  setMessage("Password updated successfully. Opening your workspace…","success");
+  button.textContent="Password saved";
+  form.reset();
+  setTimeout(()=>location.replace(destination),500);
  }catch(error){console.error("First-login password update failed",error);setMessage(error.message||"Could not update password. Please try again.","error");}
  finally{button.disabled=false;button.textContent="Save new password";}
 });
