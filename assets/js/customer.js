@@ -44,6 +44,6 @@ if(!session){location.replace("./login.html");}
 else{
  const {data,error}=await supabase.from("customers").select("id,organization_id,customer_code,customer_name,email,phone,billing_address").eq("user_id",session.user.id).maybeSingle();
  if(error||!data){await supabase.auth.signOut();location.replace("./login.html");}
- else{customer=data;initMessaging({user:session.user,organizationId:customer.organization_id,role:"customer",customer,mount:document.querySelector(".customer-shell .top-actions")});await loadCustomerData();}
+ else{customer=data;window.BizFoxPushSync?.();initMessaging({user:session.user,organizationId:customer.organization_id,role:"customer",customer,mount:document.querySelector(".customer-shell .top-actions")});await loadCustomerData();}
 }
 supabase.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")location.replace("./login.html");});
