@@ -234,7 +234,7 @@ window.addEventListener("bizfox:syncstate",updateStaffNetworkStatus);
 window.addEventListener("bizfox:online",()=>setTimeout(()=>{if(currentUser&&currentOrg)renderStaffWorkspace();},1200));
 window.addEventListener("bizfox:synccomplete",()=>{if(currentUser&&currentOrg){renderStaffWorkspace();renderAttendance();}});
 window.addEventListener("online",updateStaffNetworkStatus);window.addEventListener("offline",updateStaffNetworkStatus);
-$("staffEnableNotifications").addEventListener("click",async()=>{const enabled=await window.BizFoxOffline?.enableNotifications();if(enabled)window.BizFoxOffline?.notify("Biz FOX ERP","Staff notifications are enabled.");else showAuthMessage("Allow notifications in your phone settings.");});
+
 $("staffRefresh").addEventListener("click",renderStaffWorkspace);$("staffExpenseRefresh").addEventListener("click",renderStaffWorkspace);$("staffAttendanceRefresh").addEventListener("click",renderAttendance);$("staffCreateExpenseReport").addEventListener("click",createExpensesReport);
 async function staffSignOut(button){if(button){button.disabled=true;button.textContent="Signing out…";}const {error}=await supabase.auth.signOut();if(error){if(button){button.disabled=false;button.textContent="⇥ Sign out";}showAuthMessage("Sign out failed: "+error.message);return;}location.replace("./staff.html");}
 $("staffSidebarSignOut").addEventListener("click",()=>staffSignOut($("staffSidebarSignOut")));
