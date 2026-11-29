@@ -3,6 +3,7 @@ const form=document.getElementById("authForm");
 const submit=document.getElementById("authSubmit");
 const message=document.getElementById("authMessage");
 const forgot=document.getElementById("forgotPassword");
+const googleSignIn=document.getElementById("googleSignIn");
 const APP_URL="https://digitalfoxstudios.github.io/biz-fox-erp/";
 const RESET_URL=APP_URL+"reset-password.html";
 const STAFF_SUFFIX="@staff.bizfox.invalid";
@@ -33,7 +34,7 @@ async function routeUser(user){
  routing=false;
  setMessage("This account is not linked to an active Biz FOX workspace. Contact your company administrator.","error");
 }
-forgot.addEventListener("click",async()=>{
+googleSignIn.addEventListener("click",async()=>{\n googleSignIn.disabled=true;googleSignIn.textContent="Connecting to Google…";setMessage("");\n const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:APP_URL+"login.html",queryParams:{prompt:"select_account"}}});\n if(error){googleSignIn.disabled=false;googleSignIn.textContent="Continue with Google";setMessage("Google sign-in could not start: "+error.message,"error");}\n});\nforgot.addEventListener("click",async()=>{
  const identity=form.elements.identity.value.trim().toLowerCase();
  if(!identity.includes("@")||identity.endsWith(STAFF_SUFFIX)){setMessage("Enter the email address registered to your account to request a password reset.","error");return;}
  forgot.disabled=true;
