@@ -49,21 +49,12 @@
         <div class="top-actions"><span class="status-dot"></span><span class="status-text">Workspace ready</span><div class="avatar">A</div></div>
       </header>
       <section class="content" id="pageContent" aria-live="polite">
-        <div class="welcome"><div><span class="eyebrow">CENTRAL OFFICE DASHBOARD</span><h2>Welcome to Biz FOX ERP</h2><p>Your centralized workspace for office operations, records and services.</p></div><span class="welcome-icon">✦</span></div>
-        <div class="stats-grid">
-          <article class="stat-card"><span class="stat-icon blue">▤</span><p>Open files</p><strong>—</strong><small>Connect your workspace to load data</small></article>
-          <article class="stat-card"><span class="stat-icon green">✓</span><p>Pending tasks</p><strong>—</strong><small>Live task totals will appear here</small></article>
-          <article class="stat-card"><span class="stat-icon amber">₹</span><p>Financial summary</p><strong>—</strong><small>Secure finance overview</small></article>
-          <article class="stat-card"><span class="stat-icon violet">♙</span><p>Employees</p><strong>—</strong><small>Staff directory and attendance</small></article>
-        </div>
-        <div class="section-heading"><div><h3>Office modules</h3><p>Choose a module to open its workspace.</p></div></div>
-        <div class="module-grid" id="moduleGrid"></div>
-        <div class="notice"><strong>Setup status</strong><p>This is the application foundation. Authentication, database-backed records, permissions and each module will be implemented and tested in phases. No sample figures are presented as real office data.</p></div>
+        <div class="empty-page" id="appBootStatus"><h2>Connecting to Biz FOX ERP…</h2><p>Loading your secure company workspace. This may take a few seconds.</p></div>
       </section>
       <footer>© <span id="year"></span> Biz FOX ERP <span>•</span> Secure office operations <span>•</span> Designed &amp; developed by <strong>Digital FOX Studio</strong></footer>
     </main>
   </div>
-  <script type="module" src="./assets/js/app.js?v=37"></script>
+  <script type="module">import("./assets/js/app.js?v=38").catch(error=>{console.error("Biz FOX ERP startup failed",error);const box=document.getElementById("pageContent");if(box){const detail=document.createElement("pre");detail.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;color:#9b2c2c;font-size:12px";detail.textContent=String(error?.message||error||"Unknown startup error");box.innerHTML="<div class=\"empty-page\"><h2>Could not start Biz FOX ERP</h2><p>The application could not load its required modules. Check your internet connection and try again.</p></div>";box.querySelector(".empty-page").append(detail);}});</script>
   <script src="./assets/js/app-update.js?v=1"></script>
   <script>
     if (window.BizFoxAndroid) document.getElementById('brandSplash')?.classList.add('hidden'); else window.setTimeout(() => document.getElementById('brandSplash')?.classList.add('hidden'), 3000);
