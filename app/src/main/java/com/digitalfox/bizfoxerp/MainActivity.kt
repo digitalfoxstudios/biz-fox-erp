@@ -48,6 +48,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
 import org.json.JSONObject
+import com.google.firebase.messaging.FirebaseMessaging
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -114,6 +115,7 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     this@MainActivity.progress.visibility = View.GONE
                     if (view === web && pendingPrintTitle != null) startNativePrint()
+                    if (view === web) refreshPushToken()
                 }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val target = request?.url ?: return false
@@ -265,6 +267,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun checkForUpdates() { runOnUiThread { this@MainActivity.checkForUpdates() } }
         @JavascriptInterface fun retryApp() { runOnUiThread { web.loadUrl(lastAppUrl) } }
         @JavascriptInterface fun requestNotifications() { runOnUiThread { this@MainActivity.requestNotificationPermission() } }
+        @JavascriptInterface fun getPushToken(): String { return getSharedPreferences("bizfox_push", Context.MODE_PRIVATE).getString("fcm_token", "") ?: "" }
         @JavascriptInterface fun showNotification(title: String, body: String) { runOnUiThread { this@MainActivity.showLocalNotification(title, body) } }
         @JavascriptInterface fun backHandled() { runOnUiThread { backPressPending = false } }
         @JavascriptInterface fun exitOnBack() { runOnUiThread { showExitConfirmation() } }
@@ -331,6 +334,18 @@ class MainActivity : Activity() {
                 monitorPrintJob()
             }
         }, 700L)
+    }
+
+
+    private fun refreshPushToken() {
+        try {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                getSharedPreferences("bizfox_push", Context.MODE_PRIVATE).edit().putString("fcm_token", token).apply()
+                runOnUiThread {
+                    if (this::web.isInitialized) web.evaluateJavascript("window.BizFoxPushSync && window.BizFoxPushSync();", null)
+                }
+            }
+        } catch (_: Exception) { }
     }
 
     private fun createNotificationChannel() {
