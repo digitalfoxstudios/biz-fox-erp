@@ -52,7 +52,7 @@ async function boot(user){
   ["Designation",currentEmployee?.designation||"Employee"],["Company",currentOrg.name],
   ["Account role","Employee"],["Account ID",user.id]
  ].map(([label,value])=>'<div class="staff-profile-detail"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join("");
- initMessaging({user:currentUser,organizationId:currentOrg.id,role:"staff",employee:currentEmployee,mount:document.querySelector(".staff-topbar .top-actions")});updateStaffNetworkStatus();showPage("overview");await renderStaffWorkspace();await renderAttendance();await renderSalary();
+ initMessaging({user:currentUser,organizationId:currentOrg.id,role:"staff",employee:currentEmployee,mount:document.querySelector(".staff-topbar .top-actions")});updateStaffNetworkStatus();showPage("overview");void Promise.allSettled([renderStaffWorkspace(),renderAttendance(),renderSalary()]);
 }
 function showNoAccess(message="Your staff login is not linked to an active employee record. Ask the administrator to create your employee record and issue your username and password."){
  authPanel.hidden=true;portal.hidden=true;noAccess.hidden=false;const p=noAccess.querySelector("p");if(p)p.textContent=message;
