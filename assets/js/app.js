@@ -99,7 +99,7 @@ function addWorkspaceControls(){
   actions.innerHTML='<span class="status-dot" id="networkDot"></span><span class="status-text" id="networkStatus">Checking connection…</span>';
   const update=()=>{const state=window.BizFoxOfflineState||{online:navigator.onLine,pending:0};const label=document.getElementById("networkStatus"),dot=document.getElementById("networkDot");if(label)label.textContent=!state.online?("Offline · "+state.pending+" waiting"):state.failed?("Sync failed · "+state.failed):state.pending?("Syncing · "+state.pending+" pending"):"Online · Synced";if(dot)dot.classList.toggle("offline",!state.online);};
   window.addEventListener("bizfox:syncstate",update);window.addEventListener("online",update);window.addEventListener("offline",update);update();
-  window.addEventListener("bizfox:synccomplete",()=>{update();window.BizFoxOffline?.notify("Biz FOX ERP","Your saved changes are synced.");});
+  window.addEventListener("bizfox:synccomplete",update);
 }
 let taskAlertChannel=null;
 function setupTaskNotifications(){
@@ -867,7 +867,7 @@ else{
     }
   }
   else{
-    setupAppUpdates();setupTaskNotifications();
+    setupAppUpdates();
     try{await loadOrganizations();addWorkspaceControls();if(organizations.length){initMessaging({user:currentUser,organizationId:currentOrg.id,role:"admin",mount:document.querySelector(".top-actions")});renderOverview();}else renderOnboarding();}
     catch(error){content.innerHTML=`<div class="empty-page"><h2>Workspace connection issue</h2><p>${escapeHtml(error.message)}</p></div>`;}
   }
