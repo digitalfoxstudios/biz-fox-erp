@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.gms.google-services")
 }
 val releaseStoreFile = System.getenv("BIZFOX_KEYSTORE_FILE")
 val releaseStorePassword = System.getenv("BIZFOX_KEYSTORE_PASSWORD")
@@ -39,4 +40,6 @@ android {
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
