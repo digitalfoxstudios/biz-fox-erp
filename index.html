@@ -55,7 +55,7 @@
       <footer>© <span id="year"></span> Biz FOX ERP <span>•</span> Secure office operations <span>•</span> Designed &amp; developed by <strong>Digital FOX Studio</strong></footer>
     </main>
   </div>
-  <script type="module">import("./assets/js/app.js?v=44").catch(error=>{console.error("Biz FOX ERP startup failed",error);const box=document.getElementById("pageContent");if(box){const detail=document.createElement("pre");detail.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;color:#9b2c2c;font-size:12px";detail.textContent=String(error?.message||error||"Unknown startup error");box.innerHTML="<div class=\"empty-page\"><h2>Could not start Biz FOX ERP</h2><p>The application could not load its required modules. Check your internet connection and try again.</p></div>";box.querySelector(".empty-page").append(detail);}});</script>
+  <script type="module">import("./assets/js/app.js?v=45").catch(error=>{console.error("Biz FOX ERP startup failed",error);const box=document.getElementById("pageContent");if(box){const detail=document.createElement("pre");detail.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;color:#9b2c2c;font-size:12px";detail.textContent=String(error?.message||error||"Unknown startup error");box.innerHTML="<div class=\"empty-page\"><h2>Could not start Biz FOX ERP</h2><p>The application could not load its required modules. Check your internet connection and try again.</p></div>";box.querySelector(".empty-page").append(detail);}});</script>
   <script src="./assets/js/app-update.js?v=1"></script>
   <script>
     if (window.BizFoxAndroid) document.getElementById('brandSplash')?.classList.add('hidden'); else window.setTimeout(() => document.getElementById('brandSplash')?.classList.add('hidden'), 3000);
