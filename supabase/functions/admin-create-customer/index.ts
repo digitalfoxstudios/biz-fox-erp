@@ -9,28 +9,33 @@ Deno.serve(async(req:Request)=>{
  const caller=createClient(url,anon,{global:{headers:{Authorization:req.headers.get("Authorization")||""}}});
  const {data:{user},error:authError}=await caller.auth.getUser();
  if(authError||!user)return json({error:"Please sign in as a company administrator."},401);
- let input:{organization_id?:string;customer_id?:string;password?:string};
+ let input:{organization_id?:string;customer_id?:string;username?:string;password?:string};
  try{input=await req.json()}catch{return json({error:"Invalid request."},400)}
  if(!input.organization_id||!input.customer_id)return json({error:"Customer record is required."},400);
+ const username=String(input.username||"").trim().toLowerCase();
+ if(!/^[a-z0-9._-]{4,32}$/.test(username))return json({error:"Username must be 4–32 characters using letters, numbers, dot, underscore or hyphen."},400);
  const password=String(input.password||"");
  if(password.length<10||password.length>72)return json({error:"Set a temporary password between 10 and 72 characters."},400);
  const admin=createClient(url,service);
  const {data:member}=await admin.from("organization_members").select("role,status").eq("organization_id",input.organization_id).eq("user_id",user.id).eq("status","active").maybeSingle();
  if(!member||!["owner","admin","manager"].includes(member.role))return json({error:"Only company administrators can create customer access."},403);
- const {data:customer,error:customerError}=await admin.from("customers").select("id,organization_id,customer_name,email,user_id,status").eq("id",input.customer_id).eq("organization_id",input.organization_id).single();
+ const {data:customer,error:customerError}=await admin.from("customers").select("id,organization_id,customer_name,user_id,status,portal_username").eq("id",input.customer_id).eq("organization_id",input.organization_id).single();
  if(customerError||!customer)return json({error:"Customer record not found."},404);
  if(customer.status!=="active")return json({error:"Only active customers can receive portal access."},400);
- if(!customer.email||!/^\S+@\S+\.\S+$/.test(customer.email))return json({error:"Add a valid email address to the customer record first."},400);
- let userId=customer.user_id;let createdNow=false;
+ const {data:collision,error:collisionError}=await admin.from("customers").select("id").ilike("portal_username",username).neq("id",customer.id).maybeSingle();
+ if(collisionError)return json({error:"Could not verify username availability."},500);
+ if(collision)return json({error:"That username is already assigned. Choose another username."},409);
+ const loginEmail=username+"@customer.bizfox.invalid";
+ let userId=customer.user_id;
  if(userId){
-  const {error}=await admin.auth.admin.updateUserById(userId,{password,email:customer.email,email_confirm:true,user_metadata:{full_name:customer.customer_name,account_type:"customer"}});
+  const {error}=await admin.auth.admin.updateUserById(userId,{email:loginEmail,password,email_confirm:true,app_metadata:{force_password_change:true},user_metadata:{full_name:customer.customer_name,account_type:"customer"}});
   if(error)return json({error:error.message},400);
  }else{
-  const {data,error}=await admin.auth.admin.createUser({email:customer.email,password,email_confirm:true,user_metadata:{full_name:customer.customer_name,account_type:"customer"}});
+  const {data,error}=await admin.auth.admin.createUser({email:loginEmail,password,email_confirm:true,app_metadata:{force_password_change:true},user_metadata:{full_name:customer.customer_name,account_type:"customer"}});
   if(error||!data.user)return json({error:error?.message||"Could not create customer login."},400);
   userId=data.user.id;
  }
- const {error:linkError}=await admin.from("customers").update({user_id:userId}).eq("id",customer.id).eq("organization_id",customer.organization_id);
- if(linkError){if(createdNow)await admin.auth.admin.deleteUser(userId);return json({error:"Customer linking failed: "+linkError.message},500);}
- return json({success:true,email:customer.email,message:"Customer portal access has been created. Share the email and temporary password securely."});
+ const {error:linkError}=await admin.from("customers").update({user_id:userId,portal_username:username}).eq("id",customer.id).eq("organization_id",customer.organization_id);
+ if(linkError)return json({error:"Customer linking failed: "+linkError.message},500);
+ return json({success:true,username,message:"Customer portal access has been created. The customer must change the temporary password at first sign-in."});
 });
