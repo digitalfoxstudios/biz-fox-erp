@@ -338,6 +338,9 @@ class MainActivity : Activity() {
 
 
     private fun refreshPushToken() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestNotificationPermission()
+        }
         try {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                 getSharedPreferences("bizfox_push", Context.MODE_PRIVATE).edit().putString("fcm_token", token).apply()
