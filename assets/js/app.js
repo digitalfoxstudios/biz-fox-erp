@@ -863,7 +863,7 @@ else{
   }
   else{
     setupAppUpdates();
-    try{await loadOrganizations();addWorkspaceControls();if(organizations.length){initMessaging({user:currentUser,organizationId:currentOrg.id,role:"admin",mount:document.querySelector(".top-actions")});renderOverview();}else renderOnboarding();}
+    try{await loadOrganizations();window.BizFoxPushSync?.();addWorkspaceControls();if(organizations.length){initMessaging({user:currentUser,organizationId:currentOrg.id,role:"admin",mount:document.querySelector(".top-actions")});renderOverview();}else renderOnboarding();}
     catch(error){content.innerHTML=`<div class="empty-page"><h2>Workspace connection issue</h2><p>${escapeHtml(error.message)}</p></div>`;}
   }
   supabase.auth.onAuthStateChange((_event,newSession)=>{if(!newSession)location.href="./login.html";});
