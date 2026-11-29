@@ -18,6 +18,7 @@
       <button class="nav-item" data-staff-page="tasks">✓ <span>My Assignments</span></button>
       <button class="nav-item" data-staff-page="expenses">₹ <span>Travel & Material Expenses</span></button>
       <button class="nav-item" data-staff-page="attendance">◷ <span>Attendance</span></button>
+      <button class="nav-item" data-staff-page="salary">₹ <span>My Salary</span></button>
       <button class="nav-item" data-staff-page="reports">▤ <span>Work Reports</span></button>
       <p class="nav-label">ACCOUNT</p>
       <button class="nav-item" data-staff-page="profile" type="button">♙ <span>My Profile</span></button>\n      <a class="nav-item" href="./terms.html">§ <span>Terms &amp; Conditions</span></a>
@@ -51,6 +52,7 @@
             <button class="module-card" data-staff-page="expenses"><span class="module-icon">₹</span><strong>Travel & Material Expenses</strong><small>Submit task-linked expenses and receipts</small></button>
             <button class="module-card" data-staff-page="reports"><span class="module-icon">▤</span><strong>Work Reports</strong><small>Review reports and manager feedback</small></button>
             <button class="module-card" data-staff-page="attendance"><span class="module-icon">◷</span><strong>Attendance</strong><small>Check in, check out and view attendance history</small></button>
+            <button class="module-card" data-staff-page="salary"><span class="module-icon">₹</span><strong>My Salary</strong><small>View your own monthly salary and payslips</small></button>
           </div>
         </section>
         <section id="staffPageTasks" class="staff-page-panel" hidden>
@@ -65,6 +67,7 @@
           <div class="staff-section-head"><div><h2>My attendance</h2><p>Record your daily check-in and check-out with optional GPS location.</p></div><button id="staffAttendanceRefresh" class="staff-outline-button">Refresh</button></div>
           <div id="staffAttendanceActions" class="staff-attendance-actions"></div><div id="staffAttendanceHistory" class="staff-report-list">Loading attendance…</div>
         </section>
+        <section id="staffPageSalary" class="staff-page-panel" hidden><div class="staff-section-head"><div><h2>My Salary</h2><p>Your salary details and monthly payment records. View only.</p></div><button id="staffSalaryRefresh" class="staff-outline-button">Refresh</button></div><div id="staffSalaryProfile" class="staff-profile-details"></div><div id="staffSalaryRecords" class="staff-report-list">Loading salary records…</div></section>
         <section id="staffPageProfile" class="staff-page-panel" hidden>
           <div class="staff-section-head"><div><h2>My Profile</h2><p>Your employee account and company details.</p></div></div>
           <div class="staff-profile-page"><div class="staff-profile-hero"><div class="staff-profile-avatar" id="staffProfileAvatar">ME</div><div><span class="staff-eyebrow">EMPLOYEE ACCOUNT</span><h2 id="staffProfilePageName">Employee</h2><p id="staffProfilePageRole">Employee · Biz FOX ERP</p></div></div><div class="staff-profile-details" id="staffProfilePageDetails"></div></div>
