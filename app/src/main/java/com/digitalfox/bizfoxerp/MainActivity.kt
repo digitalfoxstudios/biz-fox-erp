@@ -338,7 +338,11 @@ class MainActivity : Activity() {
 
     private fun refreshPushToken() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestNotificationPermission()
+            val permissionPrefs = getSharedPreferences("bizfox_push", Context.MODE_PRIVATE)
+            if (!permissionPrefs.getBoolean("notification_permission_requested", false)) {
+                permissionPrefs.edit().putBoolean("notification_permission_requested", true).apply()
+                requestNotificationPermission()
+            }
         }
         try {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
