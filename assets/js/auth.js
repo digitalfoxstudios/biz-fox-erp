@@ -12,6 +12,7 @@ const setMessage=(value,kind="")=>{message.textContent=value;message.className="
 function loginEmail(identity){return identity.includes("@")?identity:identity+STAFF_SUFFIX;}
 async function routeUser(user){
  if(routing)return;
+ if(user.app_metadata?.force_password_change===true){location.replace("./change-password.html");return;}
  routing=true;
  const {data:members,error}=await supabase.from("organization_members").select("role").eq("user_id",user.id).eq("status","active");
  if(error){routing=false;setMessage("We could not verify your access. Please try again.","error");return;}
