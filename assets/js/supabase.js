@@ -260,9 +260,17 @@ window.fetch = async (input, init = {}) => {
 
   if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
     try {
-      const response = await nativeFetch(input, init);
+      let requestInit = init;
+      const mutationTable = url.pathname.split("/").pop();
+      if (method === "POST" && ["tasks", "chat_messages"].includes(mutationTable)) {
+        const prefer = headers.get("Prefer") || "";
+        const forcedPrefer = prefer.replace(/return=(minimal|headers-only)/i, "return=representation");
+        headers.set("Prefer", forcedPrefer || "return=representation");
+        requestInit = { ...init, headers };
+      }
+      const response = await nativeFetch(input, requestInit);
       serverReachable = true;
-      if (response.ok && method !== "DELETE") void notifyBizFoxPushMutation(url, method, init.body, response.clone());
+      if (response.ok && method !== "DELETE") void notifyBizFoxPushMutation(url, method, requestInit.body, response.clone());
       return response;
     }
     catch (error) {
@@ -292,8 +300,9 @@ async function notifyBizFoxPushMutation(url, method, requestBody, response) {
   try {
     const table = url.pathname.split("/").pop();
     if (table !== "tasks" && table !== "chat_messages") return;
-    const payload = typeof requestBody === "string" ? JSON.parse(requestBody) : null;
-    if (table === "tasks" && (!payload || !("assigned_to" in payload))) return;
+    const parsedPayload = typeof requestBody === "string" ? JSON.parse(requestBody) : null;
+    const payload = Array.isArray(parsedPayload) ? parsedPayload[0] : parsedPayload;
+    if (table === "tasks" && (!payload || !("assigned_to" in payload) || !payload.assigned_to)) return;
     if (table === "chat_messages" && method !== "POST") return;
     let returned = null;
     try { returned = await response.json(); } catch {}
