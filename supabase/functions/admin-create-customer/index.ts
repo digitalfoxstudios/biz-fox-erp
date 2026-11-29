@@ -9,13 +9,12 @@ Deno.serve(async(req:Request)=>{
  const caller=createClient(url,anon,{global:{headers:{Authorization:req.headers.get("Authorization")||""}}});
  const {data:{user},error:authError}=await caller.auth.getUser();
  if(authError||!user)return json({error:"Please sign in as a company administrator."},401);
- let input:{organization_id?:string;customer_id?:string;username?:string;password?:string};
+ let input:{organization_id?:string;customer_id?:string;username?:string};
  try{input=await req.json()}catch{return json({error:"Invalid request."},400)}
  if(!input.organization_id||!input.customer_id)return json({error:"Customer record is required."},400);
  const username=String(input.username||"").trim().toLowerCase();
  if(!/^[a-z0-9._-]{4,32}$/.test(username))return json({error:"Username must be 4–32 characters using letters, numbers, dot, underscore or hyphen."},400);
- const password=String(input.password||"");
- if(password.length<8||password.length>72)return json({error:"Set a temporary password between 8 and 72 characters."},400);
+
  const admin=createClient(url,service);
  const {data:member}=await admin.from("organization_members").select("role,status").eq("organization_id",input.organization_id).eq("user_id",user.id).eq("status","active").maybeSingle();
  if(!member||!["owner","admin","manager"].includes(member.role))return json({error:"Only company administrators can create customer access."},403);
@@ -25,6 +24,9 @@ Deno.serve(async(req:Request)=>{
  const {data:collision,error:collisionError}=await admin.from("customers").select("id").ilike("portal_username",username).neq("id",customer.id).maybeSingle();
  if(collisionError)return json({error:"Could not verify username availability."},500);
  if(collision)return json({error:"That username is already assigned. Choose another username."},409);
+ const firstName=String(customer.customer_name||"").trim().split(/\s+/)[0];
+ if(!firstName)return json({error:"Customer first name is required."},400);
+ const password=firstName+"@123";
  const loginEmail=username+"@customer.bizfox.invalid";
  let userId=customer.user_id;
  if(userId){
@@ -37,5 +39,5 @@ Deno.serve(async(req:Request)=>{
  }
  const {error:linkError}=await admin.from("customers").update({user_id:userId,portal_username:username}).eq("id",customer.id).eq("organization_id",customer.organization_id);
  if(linkError)return json({error:"Customer linking failed: "+linkError.message},500);
- return json({success:true,username,message:"Customer portal access has been created. The customer must change the temporary password at first sign-in."});
+ return json({success:true,username,temporary_password:password,message:"Customer portal access has been created. The customer must change the temporary password at first sign-in."});
 });
