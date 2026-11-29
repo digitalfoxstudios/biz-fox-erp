@@ -268,7 +268,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun retryApp() { runOnUiThread { web.loadUrl(lastAppUrl) } }
         @JavascriptInterface fun requestNotifications() { runOnUiThread { this@MainActivity.requestNotificationPermission() } }
         @JavascriptInterface fun getPushToken(): String { return getSharedPreferences("bizfox_push", Context.MODE_PRIVATE).getString("fcm_token", "") ?: "" }
-        @JavascriptInterface fun showNotification(title: String, body: String) { runOnUiThread { this@MainActivity.showLocalNotification(title, body) } }
         @JavascriptInterface fun backHandled() { runOnUiThread { backPressPending = false } }
         @JavascriptInterface fun exitOnBack() { runOnUiThread { showExitConfirmation() } }
         @JavascriptInterface fun printHtml(html: String, title: String) { runOnUiThread { printHtmlDocument(html, title) } }
@@ -366,20 +365,6 @@ class MainActivity : Activity() {
         } else {
             Toast.makeText(this, "Biz FOX notifications are enabled.", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun showLocalNotification(title: String, body: String) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title.take(80))
-            .setContentText(body.take(180))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(500)))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
-        try { androidx.core.app.NotificationManagerCompat.from(this).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification) }
-        catch (_: SecurityException) { requestNotificationPermission() }
     }
 
     private fun compareVersions(remote: String, installed: String): Int {
