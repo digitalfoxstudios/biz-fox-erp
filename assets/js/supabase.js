@@ -177,6 +177,12 @@ async function syncOutbox() {
           } catch {}
         }
         if (response.ok || alreadyApplied) {
+          if (response.ok && item.method === "POST") {
+            const changedTable = new URL(item.url).pathname.split("/").pop();
+            if (changedTable === "tasks" || changedTable === "chat_messages") {
+              await notifyBizFoxPushMutation(new URL(item.url), item.method, item.body, response.clone());
+            }
+          }
           await dbAction("outbox", "readwrite", store => store.delete(item.id));
           await dbAction("responses", "readwrite", store => store.clear());
           syncedCount++;
