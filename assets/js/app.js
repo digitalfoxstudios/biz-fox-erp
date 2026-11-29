@@ -101,11 +101,6 @@ function addWorkspaceControls(){
   window.addEventListener("bizfox:syncstate",update);window.addEventListener("online",update);window.addEventListener("offline",update);update();
   window.addEventListener("bizfox:synccomplete",update);
 }
-let taskAlertChannel=null;
-function setupTaskNotifications(){
- if(taskAlertChannel||!currentUser)return;
- try{taskAlertChannel=supabase.channel("bizfox-task-alerts-"+currentUser.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"tasks",filter:"assigned_to=eq."+currentUser.id},payload=>{const task=payload.new||{};window.BizFoxOffline?.notify("New work assigned",task.title||"A new task has been assigned to you.");}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"tasks",filter:"assigned_to=eq."+currentUser.id},payload=>{const task=payload.new||{};window.BizFoxOffline?.notify("Work status updated",task.title||"Your assignment was updated.");}).subscribe();}catch(error){console.warn("Task notifications are unavailable",error);}
-}
 async function renderProfile(){
   title.textContent="My Profile";
   const meta=currentUser.user_metadata||{};
