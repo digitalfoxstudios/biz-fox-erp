@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
  const username=String(input.username||"").trim().toLowerCase();
  if(!/^[a-z0-9._-]{4,32}$/.test(username))return json({error:"Username must be 4–32 characters using letters, numbers, dot, underscore or hyphen."},400);
  const password=String(input.password||"");
- if(password.length<10||password.length>72)return json({error:"Set a temporary password between 10 and 72 characters."},400);
+ if(password.length<8||password.length>72)return json({error:"Set a temporary password between 8 and 72 characters."},400);
  const admin=createClient(url,service);
  const {data:member}=await admin.from("organization_members").select("role,status").eq("organization_id",input.organization_id).eq("user_id",user.id).eq("status","active").maybeSingle();
  if(!member||!["owner","admin","manager"].includes(member.role))return json({error:"Only company administrators can create customer access."},403);
