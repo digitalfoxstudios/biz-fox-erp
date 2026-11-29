@@ -8,7 +8,7 @@ const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{minimumFractionDigits:
 const showAuthMessage=(message,kind="error")=>{const el=$("staffAuthMessage");el.textContent=message;el.style.color=kind==="success"?"#21734a":"#b34a38";};
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function showPage(page){
- const names={overview:"Overview",tasks:"My Assignments",expenses:"Travel & Material Expenses",attendance:"Attendance",reports:"Work Reports",profile:"My Profile"};
+ const names={overview:"Overview",tasks:"My Assignments",expenses:"Travel & Material Expenses",attendance:"Attendance",reports:"Work Reports",salary:"My Salary",profile:"My Profile"};
  document.querySelectorAll(".staff-page-panel").forEach(el=>el.hidden=el.id!=="staffPage"+page[0].toUpperCase()+page.slice(1));
  document.querySelectorAll("[data-staff-page]").forEach(el=>el.classList.toggle("active",el.dataset.staffPage===page));
  $("staffPageTitle").textContent=names[page]||"Overview";
@@ -52,7 +52,7 @@ async function boot(user){
   ["Designation",currentEmployee?.designation||"Employee"],["Company",currentOrg.name],
   ["Account role","Employee"],["Account ID",user.id]
  ].map(([label,value])=>'<div class="staff-profile-detail"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join("");
- initMessaging({user:currentUser,organizationId:currentOrg.id,role:"staff",employee:currentEmployee,mount:document.querySelector(".staff-topbar .top-actions")});updateStaffNetworkStatus();showPage("overview");await renderStaffWorkspace();await renderAttendance();
+ initMessaging({user:currentUser,organizationId:currentOrg.id,role:"staff",employee:currentEmployee,mount:document.querySelector(".staff-topbar .top-actions")});updateStaffNetworkStatus();showPage("overview");await renderStaffWorkspace();await renderAttendance();await renderSalary();
 }
 function showNoAccess(message="Your staff login is not linked to an active employee record. Ask the administrator to create your employee record and issue your username and password."){
  authPanel.hidden=true;portal.hidden=true;noAccess.hidden=false;const p=noAccess.querySelector("p");if(p)p.textContent=message;
@@ -61,6 +61,22 @@ function taskTitle(id){return tasksCache.find(t=>t.id===id)?.title||"Assigned ta
 function expenseLabel(type){return ({travel:"Travel",material:"Sourced material",other:"Other"})[type]||type;}
 
 function captureAttendanceLocation(){return new Promise(resolve=>{if(!navigator.geolocation){resolve(null);return;}navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>resolve(null),{enableHighAccuracy:true,timeout:12000,maximumAge:0});});}
+
+async function renderSalary(){
+ const profileBox=$("staffSalaryProfile"),recordsBox=$("staffSalaryRecords");if(!profileBox||!recordsBox||!currentOrg)return;
+ if(!currentEmployee){profileBox.innerHTML='<p class="staff-empty">Your employee profile is not linked. Contact your administrator.</p>';recordsBox.innerHTML="";return;}
+ const [profileResult,payrollResult]=await Promise.all([
+  supabase.from("employee_salary_profiles").select("pay_basis,base_salary,hra,other_allowances,overtime_rate,effective_from").eq("organization_id",currentOrg.id).eq("employee_id",currentEmployee.id).maybeSingle(),
+  supabase.from("employee_payroll_records").select("id,payroll_month,base_salary,hra,other_allowances,overtime_amount,bonus,gross_salary,absent_days,half_days,paid_days,working_days,overtime_hours,deductions,advance_deduction,net_salary,status,payment_date,payment_mode,payment_reference,attendance_summary,notes").eq("organization_id",currentOrg.id).eq("employee_id",currentEmployee.id).order("payroll_month",{ascending:false}).limit(24)
+ ]);
+ if(profileResult.error){profileBox.innerHTML='<p class="staff-empty">'+esc(profileResult.error.message)+'</p>';}
+ else if(profileResult.data){const p=profileResult.data;profileBox.innerHTML='<div class="staff-profile-detail"><small>Pay basis</small><strong>'+esc(p.pay_basis)+'</strong></div><div class="staff-profile-detail"><small>Base salary</small><strong>'+money(p.base_salary)+'</strong></div><div class="staff-profile-detail"><small>HRA</small><strong>'+money(p.hra)+'</strong></div><div class="staff-profile-detail"><small>Other allowances</small><strong>'+money(p.other_allowances)+'</strong></div><div class="staff-profile-detail"><small>Effective from</small><strong>'+esc(p.effective_from)+'</strong></div>';}
+ else profileBox.innerHTML='<p class="staff-empty">Your salary setup has not been published by the administrator yet.</p>';
+ if(payrollResult.error){recordsBox.innerHTML='<p class="staff-empty">'+esc(payrollResult.error.message)+'</p>';return;}
+ const rows=payrollResult.data||[];recordsBox.innerHTML=rows.length?rows.map(p=>'<article class="staff-report-card"><div class="staff-report-card-head"><div><small>PAYSLIP · '+esc(String(p.payroll_month).slice(0,7))+'</small><h3>'+money(p.net_salary)+'</h3><p>Net salary · '+esc(p.status.replaceAll("_"," "))+'</p></div><span class="staff-expense-state '+(p.status==="paid"?"approved":"pending")+'">'+esc(p.status.replaceAll("_"," "))+'</span></div><div class="staff-profile-details"><div class="staff-profile-detail"><small>Paid days</small><strong>'+esc(p.paid_days)+' / '+esc(p.working_days)+'</strong></div><div class="staff-profile-detail"><small>Gross salary</small><strong>'+money(p.gross_salary)+'</strong></div><div class="staff-profile-detail"><small>Deductions</small><strong>'+money(Number(p.deductions)+Number(p.advance_deduction))+'</strong></div><div class="staff-profile-detail"><small>Bonus & overtime</small><strong>'+money(Number(p.bonus)+Number(p.overtime_amount))+'</strong></div><div class="staff-profile-detail"><small>Absent / half days</small><strong>'+esc(p.absent_days)+' / '+esc(p.half_days)+'</strong></div><div class="staff-profile-detail"><small>Payment date</small><strong>'+esc(p.payment_date||"Not paid")+'</strong></div><div class="staff-profile-detail"><small>Payment mode</small><strong>'+esc(p.payment_mode||"—")+'</strong></div><div class="staff-profile-detail"><small>Reference</small><strong>'+esc(p.payment_reference||"—")+'</strong></div></div></article>').join(""):'<div class="staff-empty">No monthly payslips have been published yet.</div>';
+}
+$("staffSalaryRefresh")?.addEventListener("click",renderSalary);
+
 async function renderAttendance(){
  const box=$("staffAttendanceHistory"),actions=$("staffAttendanceActions");if(!box||!actions||!currentOrg)return;
  if(!currentEmployee){actions.innerHTML='<p class="staff-message">Your employee profile is not linked. Ask your administrator to link your staff login to an employee record.</p>';box.innerHTML="";return;}
