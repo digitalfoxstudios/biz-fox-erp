@@ -242,7 +242,7 @@ window.fetch = async (input, init = {}) => {
     try {
       const response = await nativeFetch(input, init);
       serverReachable = true;
-      if (response.ok) { try { await storeResponse(key, response); } catch (error) { console.warn("Offline cache write failed", error); } }
+      if (response.ok) { void storeResponse(key, response).catch(error => console.warn("Offline cache write failed", error)); }
       return response;
     } catch (error) {
       serverReachable = false;
