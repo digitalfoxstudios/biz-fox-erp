@@ -204,15 +204,7 @@ async function syncOutbox() {
 window.BizFoxOffline = {
   syncNow: syncOutbox,
   async getStatus() { await setOfflineState(); return window.BizFoxOfflineState; },
-  async enableNotifications() {
-    if (window.BizFoxAndroid?.requestNotifications) { window.BizFoxAndroid.requestNotifications(); return "requested"; }
-    if (!("Notification" in window)) return false;
-    return (await Notification.requestPermission()) === "granted";
-  },
-  notify(title, body) {
-    if (window.BizFoxAndroid?.showNotification) { window.BizFoxAndroid.showNotification(title, body); return; }
-    if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, icon: "./assets/icon.svg" });
-  }
+
 };
 window.addEventListener("online", syncOutbox);
 window.addEventListener("online", setOfflineState);
@@ -335,12 +327,21 @@ async function syncBizFoxPushDevice() {
       .eq("status", "active")
       .limit(1)
       .maybeSingle();
-    if (membershipError || !membership?.organization_id) return;
+    let organizationId = membership?.organization_id || null;
+    if (!organizationId && !membershipError) {
+      const { data: customer } = await supabase.from("customers")
+        .select("organization_id")
+        .eq("user_id", session.user.id)
+        .limit(1)
+        .maybeSingle();
+      organizationId = customer?.organization_id || null;
+    }
+    if (!organizationId) return;
     const { error } = await supabase.functions.invoke("bizfox-push", {
       body: {
         action: "register",
         token,
-        organization_id: membership.organization_id,
+        organization_id: organizationId,
         device_label: "Biz FOX Android"
       }
     });
