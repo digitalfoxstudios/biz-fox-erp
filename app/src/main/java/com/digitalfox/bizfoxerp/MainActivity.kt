@@ -6,9 +6,6 @@ import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
 import android.os.Handler
 import android.os.Looper
-import android.Manifest
-import android.content.pm.PackageManager
-import android.webkit.GeolocationPermissions
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -58,8 +55,6 @@ class MainActivity : Activity() {
     private lateinit var progress: ProgressBar
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
-    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
-    private var pendingGeoOrigin: String? = null
     private var downloadReceiverRegistered = false
     private var activeDownloadId = -1L
     private var pendingInstallUri: Uri? = null
@@ -160,18 +155,6 @@ class MainActivity : Activity() {
                         }
                         true
                     } catch (_: Exception) { fileCallback?.onReceiveValue(null); fileCallback = null; pendingCameraUri = null; false }
-                }
-                override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
-                    if (origin == null || callback == null) return
-                    val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    if (fine || coarse) {
-                        callback.invoke(origin, true, false)
-                    } else {
-                        pendingGeoOrigin = origin
-                        pendingGeoCallback = callback
-                        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
-                    }
                 }
             }
             setDownloadListener(DownloadListener { url, _, contentDisposition, mimeType, _ ->
@@ -480,12 +463,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == LOCATION_REQUEST) {
-            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
-            pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
-            pendingGeoCallback = null
-            pendingGeoOrigin = null
-        } else if (requestCode == NOTIFICATION_REQUEST) {
+        if (requestCode == NOTIFICATION_REQUEST) {
             val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
             Toast.makeText(this, if (granted) "Biz FOX notifications enabled." else "Notifications are disabled. You can enable them in Android Settings.", Toast.LENGTH_LONG).show()
         }
@@ -535,7 +513,6 @@ class MainActivity : Activity() {
     }
     companion object {
         private const val FILE_PICKER_REQUEST = 4102
-        private const val LOCATION_REQUEST = 4103
         private const val CAMERA_CAPTURE_REQUEST = 4104
         private const val NOTIFICATION_REQUEST = 4105
         private const val NOTIFICATION_CHANNEL = "bizfox_alerts"
