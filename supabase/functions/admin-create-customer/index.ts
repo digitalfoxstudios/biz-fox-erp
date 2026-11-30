@@ -9,7 +9,7 @@ Deno.serve(async(req:Request)=>{
  const caller=createClient(url,anon,{global:{headers:{Authorization:req.headers.get("Authorization")||""}}});
  const {data:{user},error:authError}=await caller.auth.getUser();
  if(authError||!user)return json({error:"Please sign in as a company administrator."},401);
- let input:{organization_id?:string;customer_id?:string;username?:string};
+ let input:{organization_id?:string;customer_id?:string;username?:string;password?:string};
  try{input=await req.json()}catch{return json({error:"Invalid request."},400)}
  if(!input.organization_id||!input.customer_id)return json({error:"Customer record is required."},400);
  const username=String(input.username||"").trim().toLowerCase();
@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
  if(collision)return json({error:"That username is already assigned. Choose another username."},409);
  const firstName=String(customer.customer_name||"").trim().split(/\s+/)[0];
  if(!firstName)return json({error:"Customer first name is required."},400);
- const password=firstName+"@123";
+ const password=String(input.password||"");\n if(password.length<8||password.length>72)return json({error:"Password must be 8–72 characters."},400);
  const loginEmail=username+"@customer.bizfox.invalid";
  let userId=customer.user_id;
  if(userId){
