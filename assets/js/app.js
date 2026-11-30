@@ -572,12 +572,12 @@ async function openSalesWorkspace(initialTab="customers"){
   }));
   tabContent.querySelectorAll("[data-customer-login]").forEach(button=>button.addEventListener("click",async()=>{
    const customer=data.find(item=>item.id===button.dataset.customerLogin);if(!customer)return;
-   const username=prompt("Set customer username (4–32 characters; letters, numbers, dot, underscore or hyphen):",customer.portal_username||"");if(username===null)return;
-   const normalized=username.trim().toLowerCase();if(!/^[a-z0-9._-]{4,32}$/.test(normalized)){showMessage("Username must be 4–32 characters and use only letters, numbers, dot, underscore or hyphen.");return;}
-   const temporaryPassword=(customer.customer_name||"").trim().split(/\s+/)[0]+"@123";
-   if(!confirm("Create customer portal access for '"+normalized+"'? Temporary password: "+temporaryPassword+" (must be changed at first login)."))return;
+   const suggestedPassword=(customer.customer_name||"").trim().split(/\s+/)[0]+"@123";
+   const credentials=await openWorkspaceForm({title:"Create customer portal login",description:"Set the customer's username and initial password. Share credentials securely.",submitLabel:"Save portal login",fields:[{name:"username",label:"Username",required:true,value:customer.portal_username||"",pattern:"[a-zA-Z0-9._-]{4,32}",help:"4–32 characters: letters, numbers, dot, underscore or hyphen."},{name:"password",label:"Initial password",type:"password",required:true,value:suggestedPassword,minLength:8,autocomplete:"new-password",help:"At least 8 characters. Customer should change it after first login."}]});
+   if(!credentials)return;
+   const normalized=credentials.username.trim().toLowerCase();
    button.disabled=true;button.textContent="Saving access…";
-   const {data:result,error}=await supabase.functions.invoke("admin-create-customer",{body:{organization_id:currentOrg.id,customer_id:customer.id,username:normalized}});
+   const {data:result,error}=await supabase.functions.invoke("admin-create-customer",{body:{organization_id:currentOrg.id,customer_id:customer.id,username:normalized,password:credentials.password}});
    if(error||result?.error){showMessage("Customer access could not be created: "+(result?.error||error?.message||"Unknown error"));button.disabled=false;button.textContent=customer.user_id?"Set / reset password":"Create portal access";return;}
    showMessage("Portal access saved. User ID: "+result.username+" · Temporary password: "+result.temporary_password+" (change at first login).");await renderCustomers();
   }));
