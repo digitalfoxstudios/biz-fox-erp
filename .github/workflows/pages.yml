@@ -32,6 +32,9 @@ jobs:
           node --check assets/js/auth.js
           node --check assets/js/staff.js
           node --check assets/js/customer.js
+          node --check assets/js/staff-photo-picker.js
+          node --check assets/js/customer-complaints.js
+          node --check assets/js/admin-complaints.js
           node --check assets/js/company-setup.js
           node --check service-worker.js
 
