@@ -44,7 +44,7 @@ async function render() {
   if (!customer) return;
   const [siteResult, complaintResult] = await Promise.all([
     supabase.from("customer_sites").select("id,site_name").eq("customer_id", customer.id).order("site_name"),
-    supabase.from("grievances").select("id,tracking_number,category,subject,description,status,priority,created_at,updated_at,resolution_notes,photo_paths").eq("customer_id", customer.id).eq("organization_id", customer.organization_id).order("created_at", {ascending:false})
+    supabase.from("grievances").select("id,tracking_number,category,subject,description,status,priority,created_at,updated_at,resolution_notes,completion_report,photo_paths").eq("customer_id", customer.id).eq("organization_id", customer.organization_id).order("created_at", {ascending:false})
   ]);
   if (siteResult.error || complaintResult.error) {
     $("customerContent").innerHTML = '<section class="dashboard-panel"><h2>My complaints</h2><p class="staff-empty">'+esc(siteResult.error?.message || complaintResult.error?.message)+'</p></section>';
@@ -53,7 +53,7 @@ async function render() {
   sites = siteResult.data || [];
   const rows = complaintResult.data || [];
   $("customerContent").innerHTML = '<section class="dashboard-panel"><div class="panel-heading"><div><h2>My complaints</h2><p>Submit an issue and follow its progress.</p></div><button class="secondary-button" id="refreshCustomerComplaints" type="button">Refresh</button></div>'+formMarkup()+
-    (rows.length ? rows.map(r=>'<article class="staff-report-card"><div class="staff-task-top"><div><span class="staff-chip">'+esc(r.status.replaceAll("_"," "))+'</span> <span class="staff-chip">'+esc(r.priority)+' priority</span><small> · '+esc(new Date(r.created_at).toLocaleString())+'</small><h3>'+esc(r.subject)+'</h3><p>'+esc(r.category)+' · Tracking: <b>'+esc(r.tracking_number)+'</b></p><p>'+esc(r.description)+'</p>'+(r.resolution_notes?'<p><b>Resolution:</b> '+esc(r.resolution_notes)+'</p>':'')+'</div></div></article>').join("") : '<p class="staff-empty">No complaints have been submitted yet.</p>')+'</section>';
+    (rows.length ? rows.map(r=>'<article class="staff-report-card"><div class="staff-task-top"><div><span class="staff-chip">'+esc(r.status.replaceAll("_"," "))+'</span> <span class="staff-chip">'+esc(r.priority)+' priority</span><small> · '+esc(new Date(r.created_at).toLocaleString())+'</small><h3>'+esc(r.subject)+'</h3><p>'+esc(r.category)+' · Tracking: <b>'+esc(r.tracking_number)+'</b></p><p>'+esc(r.description)+'</p>'+((r.status==="resolved"||r.status==="closed")&&r.completion_report?'<p><b>Work completion report:</b> '+esc(r.completion_report)+'</p>':(r.status==="resolved"||r.status==="closed")&&r.resolution_notes?'<p><b>Resolution:</b> '+esc(r.resolution_notes)+'</p>':'')+'</div></div></article>').join("") : '<p class="staff-empty">No complaints have been submitted yet.</p>')+'</section>';
   $("refreshCustomerComplaints").addEventListener("click", render);
   $("customerComplaintForm").addEventListener("submit", submitComplaint);
 }
@@ -70,7 +70,7 @@ async function submitComplaint(event) {
   const record = { organization_id: customer.organization_id, customer_id: customer.id, tracking_number: tracking,
     applicant_name: customer.customer_name, contact: customer.phone || null, category: String(fd.get("category")),
     subject: String(fd.get("subject")).trim(), description: String(fd.get("description")).trim(),
-    site_id: String(fd.get("site_id") || "") || null, status: "received", priority: "normal", photo_paths: [] };
+    site_id: String(fd.get("site_id") || "") || null, status: "received", priority: "normal", photo_paths: [], source: "customer_portal" };
   try {
     const created = await supabase.from("grievances").insert(record).select("id").single();
     if (created.error) throw created.error;
