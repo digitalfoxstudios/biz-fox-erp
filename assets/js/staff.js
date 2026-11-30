@@ -130,9 +130,8 @@ async function renderStaffWorkspace(){
    <label class="wide">Challenges or pending issues<textarea name="challenges" placeholder="Mention any problems or support required"></textarea></label>
    <label class="wide">Next steps<textarea name="next_steps" placeholder="What remains to be done?"></textarea></label>
    <label class="wide">Current work status<select name="task_status"><option value="in_progress">In progress</option><option value="blocked">Blocked / need help</option><option value="completed">Completed</option></select></label>
-   <div class="wide staff-photo-controls"><b>Work site photos</b><button class="staff-outline-button" type="button" data-open-camera>Take site photo</button><input name="camera_photo" type="file" accept="image/*" capture="environment" hidden><small>Camera capture only. Take up to 10 site photos. GPS location is captured automatically with each photo.</small></div>
-   <div class="wide staff-photo-preview" data-photo-preview></div><div class="wide staff-location-panel"><div><b>Photo GPS location</b><small data-location-status>GPS will be captured automatically when you take a site photo.</small></div>
-   <input type="hidden" name="geo_latitude"><input type="hidden" name="geo_longitude"><input type="hidden" name="geo_accuracy_m"><input type="hidden" name="geo_captured_at"><input type="hidden" name="geo_status" value="not_requested"></div>
+   <div class="wide staff-photo-controls"><b>Work site photos</b><button class="staff-outline-button" type="button" data-open-camera>Take site photo</button><input name="camera_photo" type="file" accept="image/*" capture="environment" hidden><small>Camera only. Add up to 10 site photos. GPS and location are not collected.</small></div>
+   <div class="wide staff-photo-preview" data-photo-preview></div><div class="wide"><small data-photo-status>Take a site photo to attach it to this report.</small></div>
   </div><div class="staff-report-actions"><button class="staff-outline-button" type="button" data-ai-report>✦ Write report with AI</button><button class="staff-submit" type="submit">Submit work report</button></div><p class="staff-message" role="status"></p></form>
   <form class="staff-expense-form" data-expense-form="${t.id}" hidden><h4>Task expense claim</h4><div class="staff-report-grid">
    <label>Expense category<select name="expense_type" required><option value="travel">Travel charges</option><option value="material">Sourced material purchase</option><option value="other">Other task expense</option></select></label>
@@ -202,17 +201,23 @@ function createExpensesReport(){
 }
 function setupReportForms(taskBox){
  taskBox.querySelectorAll("[data-task-form]").forEach(form=>{
-  const cameraInput=form.querySelector('[name="camera_photo"]'),preview=form.querySelector("[data-photo-preview]"),locationStatus=form.querySelector("[data-location-status]");
+  const cameraInput=form.querySelector('[name="camera_photo"]'),preview=form.querySelector("[data-photo-preview]"),photoStatus=form.querySelector("[data-photo-status]");
   form.__selectedPhotos=[];
-  const renderPhotoPreviews=()=>{preview.innerHTML=form.__selectedPhotos.map((f,i)=>'<span class="staff-photo-thumb"><img src="'+URL.createObjectURL(f)+'" alt="Site photo '+(i+1)+'"><small>Site photo '+(i+1)+'</small></span>').join("");};
-  form.querySelector("[data-open-camera]").addEventListener("click",()=>{if(form.__selectedPhotos.length>=10){locationStatus.textContent="Maximum 10 site photos reached.";return;}cameraInput.click();});
-  cameraInput.addEventListener("change",()=>{const photo=cameraInput.files&&cameraInput.files[0];cameraInput.value="";if(!photo)return;
-   if(!["image/jpeg","image/png"].includes(photo.type)||photo.size>8*1024*1024){locationStatus.textContent="Photo must be JPG or PNG and no larger than 8 MB.";return;}
-   if(form.__selectedPhotos.length>=10){locationStatus.textContent="Maximum 10 site photos reached.";return;}
-   const geoStatus=form.querySelector('[name="geo_status"]');if(!navigator.geolocation){geoStatus.value="unavailable";locationStatus.textContent="GPS is required. Enable location services to save a site photo.";return;}
-   locationStatus.textContent="Checking GPS before saving the site photo…";
-   navigator.geolocation.getCurrentPosition(pos=>{form.querySelector('[name="geo_latitude"]').value=pos.coords.latitude;form.querySelector('[name="geo_longitude"]').value=pos.coords.longitude;form.querySelector('[name="geo_accuracy_m"]').value=pos.coords.accuracy;form.querySelector('[name="geo_captured_at"]').value=new Date(pos.timestamp).toISOString();geoStatus.value="captured";form.__selectedPhotos.push(photo);renderPhotoPreviews();locationStatus.textContent="Photo saved with GPS · ±"+Math.round(pos.coords.accuracy)+" m · "+pos.coords.latitude.toFixed(6)+", "+pos.coords.longitude.toFixed(6);},
-   err=>{geoStatus.value=err.code===1?"denied":"unavailable";locationStatus.textContent=err.code===1?"GPS permission denied. Allow location access and retake the photo.":"GPS unavailable. Turn on phone location and retake the photo.";},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  const showStatus=text=>{if(photoStatus)photoStatus.textContent=text;};
+  const renderPhotoPreviews=()=>{
+   preview.innerHTML=form.__selectedPhotos.map((f,i)=>'<span class="staff-photo-thumb"><img src="'+URL.createObjectURL(f)+'" alt="Site photo '+(i+1)+'"><small>Site photo '+(i+1)+'</small></span>').join("");
+   showStatus(form.__selectedPhotos.length+" photo(s) ready. GPS/location is not collected.");
+  };
+  form.querySelector("[data-open-camera]").addEventListener("click",()=>{
+   if(form.__selectedPhotos.length>=10){showStatus("Maximum 10 site photos reached.");return;}
+   cameraInput.click();
+  });
+  cameraInput.addEventListener("change",()=>{
+   const photo=cameraInput.files&&cameraInput.files[0];cameraInput.value="";
+   if(!photo)return;
+   if(!photo.type.startsWith("image/")||photo.size>15*1024*1024){showStatus("Choose an image smaller than 15 MB.");return;}
+   if(form.__selectedPhotos.length>=10){showStatus("Maximum 10 site photos reached.");return;}
+   form.__selectedPhotos.push(photo);renderPhotoPreviews();
   });
   form.addEventListener("submit",async e=>{
    e.preventDefault();
@@ -220,32 +225,46 @@ function setupReportForms(taskBox){
    if(work.length<3){message.textContent="Please describe the work completed.";return;}
    const status=String(fd.get("task_status")||"in_progress");
    if(status==="completed"){const items=checklistByTask[taskId]||[],pending=items.filter(x=>!x.is_checked);if(pending.length){message.textContent="Please complete all "+pending.length+" remaining checklist item(s) before marking this task completed.";return;}}
-   button.disabled=true;button.textContent="Submitting…";message.textContent="Saving your report…";message.style.color="";
-   let reportSaved=false,createdId=null;
-   const withTimeout=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your connection and try again.")),45000))]);
+   if(form.__submitting)return;
+   form.__submitting=true;button.disabled=true;button.textContent="Submitting…";message.textContent="Saving your report…";message.style.color="";
+   let reportSaved=false;
+   const withTimeout=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your internet connection and retry.")),60000))]);
+   const compressPhoto=async file=>{
+    try{
+     if(!("createImageBitmap" in window))return file;
+     const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+     const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+     canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+     const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.78));
+     return blob?new File([blob],(file.name||"site-photo").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg",lastModified:Date.now()}):file;
+    }catch(_){return file;}
+   };
    try{
-    const report={organization_id:currentOrg.id,task_id:taskId,submitted_by:currentUser.id,report_date:String(fd.get("report_date")),work_done:work,hours_spent:fd.get("hours_spent")?Number(fd.get("hours_spent")):null,challenges:String(fd.get("challenges")||"").trim()||null,next_steps:String(fd.get("next_steps")||"").trim()||null,task_status:status,report_status:"pending_review",photo_paths:[],geo_latitude:fd.get("geo_latitude")?Number(fd.get("geo_latitude")):null,geo_longitude:fd.get("geo_longitude")?Number(fd.get("geo_longitude")):null,geo_accuracy_m:fd.get("geo_accuracy_m")?Number(fd.get("geo_accuracy_m")):null,geo_captured_at:fd.get("geo_captured_at")||null,geo_status:String(fd.get("geo_status")||"not_requested")};
+    const report={organization_id:currentOrg.id,task_id:taskId,submitted_by:currentUser.id,report_date:String(fd.get("report_date")),work_done:work,hours_spent:fd.get("hours_spent")?Number(fd.get("hours_spent")):null,challenges:String(fd.get("challenges")||"").trim()||null,next_steps:String(fd.get("next_steps")||"").trim()||null,task_status:status,report_status:"pending_review",photo_paths:[],geo_status:"not_requested"};
     const result=await withTimeout(supabase.from("task_reports").insert(report).select("id").single(),"Saving the report");
     if(result.error)throw new Error(result.error.message);
-    createdId=result.data.id;reportSaved=true;
-    const photos=form.__selectedPhotos||[],uploaded=[];
+    reportSaved=true;const createdId=result.data.id,photos=form.__selectedPhotos||[],uploaded=[];
     for(let i=0;i<photos.length;i++){
-     const p=photos[i],path=currentOrg.id+"/task-reports/"+createdId+"/"+currentUser.id+"/"+crypto.randomUUID()+"-"+(p.name||("site-"+(i+1)+".jpg")).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);
-     const up=await withTimeout(supabase.storage.from("task-reports").upload(path,p,{contentType:p.type,upsert:false}),"Uploading site photo "+(i+1));
-     if(up.error)throw new Error("Report saved, but photo "+(i+1)+" could not upload: "+up.error.message);
+     message.textContent="Uploading photo "+(i+1)+" of "+photos.length+"…";
+     const p=await compressPhoto(photos[i]),token=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+     const safeName=(p.name||("site-"+(i+1)+".jpg")).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);
+     const path=currentOrg.id+"/task-reports/"+createdId+"/"+currentUser.id+"/"+token+"-"+safeName;
+     const up=await withTimeout(supabase.storage.from("task-reports").upload(path,p,{contentType:p.type||"image/jpeg",upsert:false}),"Uploading photo "+(i+1));
+     if(up.error)throw new Error("Report saved, but photo upload failed: "+up.error.message);
      uploaded.push(path);
     }
-    if(uploaded.length){const pathResult=await withTimeout(supabase.from("task_reports").update({photo_paths:uploaded}).eq("id",createdId).eq("organization_id",currentOrg.id),"Saving photo links");if(pathResult.error)throw new Error("Report saved, but photo links could not be attached: "+pathResult.error.message);}
+    if(uploaded.length){
+     const pathResult=await withTimeout(supabase.from("task_reports").update({photo_paths:uploaded}).eq("id",createdId).eq("organization_id",currentOrg.id),"Linking photos");
+     if(pathResult.error)throw new Error("Report saved, but photo links failed: "+pathResult.error.message);
+    }
     const taskResult=await withTimeout(supabase.from("tasks").update({status}).eq("id",taskId).eq("organization_id",currentOrg.id).eq("assigned_to",currentUser.id),"Updating task status");
-    if(taskResult.error)throw new Error("Report and photos saved, but task status could not be updated: "+taskResult.error.message);
-    message.textContent="Work report submitted successfully.";message.style.color="#21734a";
-    button.disabled=false;button.textContent="Submit work report";
+    if(taskResult.error)throw new Error("Report and photos saved, but task status failed: "+taskResult.error.message);
+    message.textContent="Work report submitted successfully.";message.style.color="#21734a";button.disabled=false;button.textContent="Submit work report";form.__submitting=false;
     try{await renderStaffWorkspace();}catch(refreshError){console.error("Report saved; workspace refresh failed",refreshError);}
    }catch(err){
     console.error("Work report submission failed",err);
-    message.textContent=(reportSaved?"Report saved. ":"Report status is uncertain if the connection timed out. Check Work reports before submitting again. ")+(err?.message||"Unexpected error while submitting.");
-    message.style.color="#b34a38";
-    button.disabled=false;button.textContent="Retry submission";
+    message.textContent=(reportSaved?"Report saved, but the remaining step failed: ":"Submission failed: ")+(err?.message||"Unexpected error.");
+    message.style.color="#b34a38";button.disabled=false;button.textContent="Retry submission";form.__submitting=false;
    }
   });
  });
