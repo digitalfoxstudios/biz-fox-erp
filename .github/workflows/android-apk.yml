@@ -5,6 +5,9 @@ on:
     paths:
       - 'app/**'
       - 'assets/**'
+      - '*.html'
+      - 'service-worker.js'
+      - 'manifest.webmanifest'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
