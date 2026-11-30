@@ -9,7 +9,7 @@ Deno.serve(async(req:Request)=>{
  const caller=createClient(url,anon,{global:{headers:{Authorization:req.headers.get("Authorization")||""}}});
  const {data:{user},error:authError}=await caller.auth.getUser();
  if(authError||!user)return json({error:"Please sign in as an administrator."},401);
- let input:{organization_id?:string;employee_id?:string;username?:string};
+ let input:{organization_id?:string;employee_id?:string;username?:string;password?:string};
  try{input=await req.json()}catch{return json({error:"Invalid request."},400)}
  if(!input.organization_id||!input.employee_id)return json({error:"Employee is required."},400);
  const username=String(input.username||"").trim().toLowerCase();
@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
  if(existing)return json({error:"This username is already in use."},409);
  const firstName=String(employee.full_name||"").trim().split(/\s+/)[0];
  if(!firstName)return json({error:"Employee first name is required."},400);
- const password=firstName+"@123";
+ const password=String(input.password||"");\n if(password.length<8||password.length>72)return json({error:"Password must be 8–72 characters."},400);
  const syntheticEmail=username+"@staff.bizfox.invalid";let uid=employee.user_id;
  if(uid){const {error}=await admin.auth.admin.updateUserById(uid,{email:syntheticEmail,email_confirm:true,password,app_metadata:{force_password_change:true},app_metadata:{force_password_change:true},user_metadata:{full_name:employee.full_name,account_type:"staff",username}});if(error)return json({error:error.message},400);}
  else{const {data,error}=await admin.auth.admin.createUser({email:syntheticEmail,email_confirm:true,password,user_metadata:{full_name:employee.full_name,account_type:"staff",username}});if(error||!data.user)return json({error:error?.message||"Could not create staff login."},400);uid=data.user.id;}
