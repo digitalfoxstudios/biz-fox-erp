@@ -259,6 +259,12 @@ function setupReportForms(taskBox){
     }
     const taskResult=await withTimeout(supabase.from("tasks").update({status}).eq("id",taskId).eq("organization_id",currentOrg.id).eq("assigned_to",currentUser.id),"Updating task status");
     if(taskResult.error)throw new Error("Report and photos saved, but task status failed: "+taskResult.error.message);
+    const linkedTask=tasksCache.find(t=>t.id===taskId);
+    if(linkedTask?.grievance_id){
+     const complaintStatus=status==="completed"?"awaiting_review":"in_progress";
+     const complaintUpdate=await withTimeout(supabase.from("grievances").update({status:complaintStatus,completion_report:work,completion_photo_paths:uploaded,updated_at:new Date().toISOString()}).eq("id",linkedTask.grievance_id).eq("organization_id",currentOrg.id), "Updating complaint progress");
+     if(complaintUpdate.error)throw new Error("Work report saved, but complaint progress could not be updated: "+complaintUpdate.error.message);
+    }
     message.textContent="Work report submitted successfully.";message.style.color="#21734a";button.disabled=false;button.textContent="Submit work report";form.__submitting=false;
     try{await renderStaffWorkspace();}catch(refreshError){console.error("Report saved; workspace refresh failed",refreshError);}
    }catch(err){
