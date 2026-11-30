@@ -197,7 +197,7 @@ async function renderOverview(){
 }
 
 const dataModules = {
-  administration:{table:"employees",title:"Employee directory",fields:[["employee_code","Employee code","text",1],["full_name","Full name","text",1],["department_id","Department","select",0,[]],["designation","Designation","text"],["email","Work email (optional)","email"],["phone","Phone","tel"],["employment_status","Employment status","select",1,["active","inactive"]],["date_of_joining","Date of joining","date"],["notes","Notes","textarea"]],columns:["employee_code","full_name","designation","email","employment_status","phone"],extras:[["attendance_records","Attendance register"],["leave_requests","Leave requests"]]},
+  administration:{table:"employees",title:"Employee directory",fields:[["employee_code","Employee ID (auto-generated)","text",0],["full_name","Full name","text",1],["department_id","Department","select",0,[]],["designation","Designation","text"],["email","Work email (optional)","email"],["phone","Phone","tel"],["employment_status","Employment status","select",1,["active","inactive"]],["date_of_joining","Date of joining","date"],["notes","Notes","textarea"]],columns:["employee_code","full_name","designation","email","employment_status","phone"],extras:[["attendance_records","Attendance register"],["leave_requests","Leave requests"]]},
   departments:{table:"departments",title:"Departments",fields:[["name","Department name","text",1],["code","Department code","text"],["description","Description","textarea"]],columns:["name","code","description","is_active"]},
   documents:{table:"office_files",title:"Office files",fields:[["file_number","File number","text",1],["subject","Subject","text",1],["description","Description","textarea"],["priority","Priority","select",0,["low","normal","high","urgent"]],["attachment","Attach document (max 25 MB)","file"]],columns:["file_number","subject","priority","status","storage_path","created_at"],extras:[["file_movements","File movement register"]]},
   correspondence:{table:"correspondence",title:"Inward / outward correspondence",fields:[["direction","Direction","select",1,["inward","outward"]],["reference_number","Reference number","text",1],["subject","Subject","text",1],["sender_name","Sender","text"],["recipient_name","Recipient","text"],["received_or_sent_on","Date","date"],["status","Status","select",0,["registered","under_process","replied","dispatched","closed"]]],columns:["direction","reference_number","subject","received_or_sent_on","status"]},
@@ -225,6 +225,7 @@ const extraConfigs = {
 };
 function fieldMarkup(field){
  const [key,label,type,required,options]=field;const req=required?"required":"";
+ if(key==="employee_code")return `<label>${label}<input name="${key}" type="text" placeholder="Generated automatically when saved" readonly></label>`;
  if(type==="select")return `<label>${label}<select name="${key}" ${req}><option value="">Select ${label}</option>${(options||[]).map(x=>`<option value="${x}" ${key==="employment_status"&&x==="active"?"selected":""}>${x.replaceAll("_"," ")}</option>`).join("")}</select></label>`;
  if(type==="file")return `<label class="wide-field">${label}<input name="${key}" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xlsx"></label>`;
  if(type==="textarea")return `<label class="wide-field">${label}<textarea name="${key}" rows="2" ${req}></textarea></label>`;
