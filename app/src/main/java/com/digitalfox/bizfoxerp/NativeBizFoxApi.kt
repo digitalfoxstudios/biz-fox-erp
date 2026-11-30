@@ -8,6 +8,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 data class NativeSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String)
 class NativeBizFoxApi(context:Context){
  private val prefs=context.getSharedPreferences("bizfox_native_auth",Context.MODE_PRIVATE)
@@ -43,10 +45,10 @@ class NativeBizFoxApi(context:Context){
   }
   val arr=array(path,s.accessToken);return (0 until arr.length()).map{arr.getJSONObject(it)}
  }
- private fun array(path:String,token:String)=JSONArray(request("GET",path,null,token).getJSONArray("items").toString())
- private fun request(method:String,path:String,body:JSONObject?,token:String?):JSONObject{
+ private suspend fun array(path:String,token:String)=JSONArray(request("GET",path,null,token).getJSONArray("items").toString())
+ private suspend fun request(method:String,path:String,body:JSONObject?,token:String?):JSONObject = withContext(Dispatchers.IO) {
   val b=Request.Builder().url(base+path).addHeader("apikey",key).addHeader("Accept","application/json");if(token!=null)b.addHeader("Authorization","Bearer $token");if(body!=null)b.addHeader("Content-Type","application/json")
   val req=if(method=="POST")b.post((body?:JSONObject()).toString().toRequestBody("application/json".toMediaType())).build()else b.get().build()
-  client.newCall(req).execute().use{res->val text=res.body?.string().orEmpty();if(!res.isSuccessful){val msg=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("msg")}}catch(_:Exception){""};throw IOException(msg.ifBlank{"Server request failed (${res.code})."})};return if(text.isBlank())JSONObject()else if(text.trim().startsWith("["))JSONObject().put("items",JSONArray(text))else JSONObject(text)}
+  client.newCall(req).execute().use{res->val text=res.body?.string().orEmpty();if(!res.isSuccessful){val msg=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("msg")}}catch(_:Exception){""};throw IOException(msg.ifBlank{"Server request failed (${res.code})."})};return@withContext if(text.isBlank())JSONObject()else if(text.trim().startsWith("["))JSONObject().put("items",JSONArray(text))else JSONObject(text)}
  }
 }
