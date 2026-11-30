@@ -215,17 +215,38 @@ function setupReportForms(taskBox){
    err=>{geoStatus.value=err.code===1?"denied":"unavailable";locationStatus.textContent=err.code===1?"GPS permission denied. Allow location access and retake the photo.":"GPS unavailable. Turn on phone location and retake the photo.";},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
   });
   form.addEventListener("submit",async e=>{
-   e.preventDefault();const fd=new FormData(form),button=form.querySelector('button[type="submit"]'),message=form.querySelector(".staff-message"),taskId=form.dataset.taskForm,work=String(fd.get("work_done")||"").trim();
-   if(work.length<3){message.textContent="Please describe the work completed.";return;}button.disabled=true;button.textContent="Submitting…";
-   const status=String(fd.get("task_status")||"in_progress");if(status==="completed"){const items=checklistByTask[taskId]||[];const pending=items.filter(x=>!x.is_checked);if(pending.length){message.textContent="Please complete all "+pending.length+" remaining checklist item(s) before marking this task completed.";button.disabled=false;button.textContent="Submit work report";return;}}
-   const report={organization_id:currentOrg.id,task_id:taskId,submitted_by:currentUser.id,report_date:String(fd.get("report_date")),work_done:work,hours_spent:fd.get("hours_spent")?Number(fd.get("hours_spent")):null,challenges:String(fd.get("challenges")||"").trim()||null,next_steps:String(fd.get("next_steps")||"").trim()||null,task_status:status,photo_paths:[],geo_latitude:fd.get("geo_latitude")?Number(fd.get("geo_latitude")):null,geo_longitude:fd.get("geo_longitude")?Number(fd.get("geo_longitude")):null,geo_accuracy_m:fd.get("geo_accuracy_m")?Number(fd.get("geo_accuracy_m")):null,geo_captured_at:fd.get("geo_captured_at")||null,geo_status:String(fd.get("geo_status")||"not_requested")};
-   const {data:created,error}=await supabase.from("task_reports").insert(report).select("id").single();
-   if(error){message.textContent="Report could not be submitted: "+error.message;button.disabled=false;button.textContent="Submit work report";return;}
-   const photos=form.__selectedPhotos,uploaded=[];try{for(let i=0;i<photos.length;i++){const p=photos[i],path=currentOrg.id+"/task-reports/"+created.id+"/"+currentUser.id+"/"+crypto.randomUUID()+"-"+(p.name||("site-"+(i+1)+".jpg")).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);const {error:upErr}=await supabase.storage.from("task-reports").upload(path,p,{contentType:p.type,upsert:false});if(upErr)throw upErr;uploaded.push(path);}}
-   catch(err){message.textContent="Report saved, but a photo upload failed: "+err.message;button.disabled=false;button.textContent="Submit work report";return;}
-   if(uploaded.length){const {error:pathErr}=await supabase.from("task_reports").update({photo_paths:uploaded}).eq("id",created.id).eq("organization_id",currentOrg.id);if(pathErr){message.textContent="Report saved, but photo links could not be attached: "+pathErr.message;button.disabled=false;button.textContent="Submit work report";return;}}
-   const {error:taskErr}=await supabase.from("tasks").update({status}).eq("id",taskId).eq("organization_id",currentOrg.id).eq("assigned_to",currentUser.id);
-   const state=await window.BizFoxOffline?.getStatus();message.textContent=taskErr?"Report saved, but task status could not be updated: "+taskErr.message:(state?.pending?"Saved on this device. Report and photos will sync when network returns.":"Work report submitted successfully.");message.style.color=taskErr?"#b34a38":"#21734a";button.disabled=false;button.textContent="Submit work report";if(!taskErr)await renderStaffWorkspace();
+   e.preventDefault();
+   const fd=new FormData(form),button=form.querySelector('button[type="submit"]'),message=form.querySelector(".staff-message"),taskId=form.dataset.taskForm,work=String(fd.get("work_done")||"").trim();
+   if(work.length<3){message.textContent="Please describe the work completed.";return;}
+   const status=String(fd.get("task_status")||"in_progress");
+   if(status==="completed"){const items=checklistByTask[taskId]||[],pending=items.filter(x=>!x.is_checked);if(pending.length){message.textContent="Please complete all "+pending.length+" remaining checklist item(s) before marking this task completed.";return;}}
+   button.disabled=true;button.textContent="Submitting…";message.textContent="Saving your report…";message.style.color="";
+   let reportSaved=false,createdId=null;
+   const withTimeout=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your connection and try again.")),45000))]);
+   try{
+    const report={organization_id:currentOrg.id,task_id:taskId,submitted_by:currentUser.id,report_date:String(fd.get("report_date")),work_done:work,hours_spent:fd.get("hours_spent")?Number(fd.get("hours_spent")):null,challenges:String(fd.get("challenges")||"").trim()||null,next_steps:String(fd.get("next_steps")||"").trim()||null,task_status:status,report_status:"pending_review",photo_paths:[],geo_latitude:fd.get("geo_latitude")?Number(fd.get("geo_latitude")):null,geo_longitude:fd.get("geo_longitude")?Number(fd.get("geo_longitude")):null,geo_accuracy_m:fd.get("geo_accuracy_m")?Number(fd.get("geo_accuracy_m")):null,geo_captured_at:fd.get("geo_captured_at")||null,geo_status:String(fd.get("geo_status")||"not_requested")};
+    const result=await withTimeout(supabase.from("task_reports").insert(report).select("id").single(),"Saving the report");
+    if(result.error)throw new Error(result.error.message);
+    createdId=result.data.id;reportSaved=true;
+    const photos=form.__selectedPhotos||[],uploaded=[];
+    for(let i=0;i<photos.length;i++){
+     const p=photos[i],path=currentOrg.id+"/task-reports/"+createdId+"/"+currentUser.id+"/"+crypto.randomUUID()+"-"+(p.name||("site-"+(i+1)+".jpg")).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-80);
+     const up=await withTimeout(supabase.storage.from("task-reports").upload(path,p,{contentType:p.type,upsert:false}),"Uploading site photo "+(i+1));
+     if(up.error)throw new Error("Report saved, but photo "+(i+1)+" could not upload: "+up.error.message);
+     uploaded.push(path);
+    }
+    if(uploaded.length){const pathResult=await withTimeout(supabase.from("task_reports").update({photo_paths:uploaded}).eq("id",createdId).eq("organization_id",currentOrg.id),"Saving photo links");if(pathResult.error)throw new Error("Report saved, but photo links could not be attached: "+pathResult.error.message);}
+    const taskResult=await withTimeout(supabase.from("tasks").update({status}).eq("id",taskId).eq("organization_id",currentOrg.id).eq("assigned_to",currentUser.id),"Updating task status");
+    if(taskResult.error)throw new Error("Report and photos saved, but task status could not be updated: "+taskResult.error.message);
+    message.textContent="Work report submitted successfully.";message.style.color="#21734a";
+    button.disabled=false;button.textContent="Submit work report";
+    try{await renderStaffWorkspace();}catch(refreshError){console.error("Report saved; workspace refresh failed",refreshError);}
+   }catch(err){
+    console.error("Work report submission failed",err);
+    message.textContent=(reportSaved?"Report saved. ":"Report status is uncertain if the connection timed out. Check Work reports before submitting again. ")+(err?.message||"Unexpected error while submitting.");
+    message.style.color="#b34a38";
+    button.disabled=false;button.textContent="Retry submission";
+   }
   });
  });
 }
