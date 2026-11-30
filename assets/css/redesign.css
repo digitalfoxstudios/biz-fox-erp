@@ -115,3 +115,12 @@ footer{color:#7c899b}
 .delete-security-note{color:#78544e;line-height:1.5}
 @media(max-width:680px){.company-settings-form{grid-template-columns:1fr}.settings-full{grid-column:auto}.settings-form-actions{align-items:stretch;flex-direction:column}.settings-form-actions .primary-button{width:100%}}
 
+
+
+/* Make company registration unmistakable on the unified login page. */
+.register-company-link{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:16px;padding:12px 16px;border:1px solid #ed8a31;border-radius:11px;background:#fff8f0;color:#a94f0e!important;text-decoration:none!important;font-size:14px;font-weight:800;box-sizing:border-box}
+.register-company-link span{font-size:18px;line-height:1}
+.register-company-link:hover{background:#fff0df;border-color:#d96e12}
+.login-card .auth-links{align-items:center}
+.login-card .auth-links p{flex:1;min-width:0}
+.login-card .auth-links #forgotPassword{flex:0 0 auto;font-size:12px}
