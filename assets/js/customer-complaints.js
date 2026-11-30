@@ -33,7 +33,7 @@ function formMarkup() {
       <label>Related work site<select name="site_id"><option value="">Not site-specific</option>${sites.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.site_name)+'</option>').join("")}</select></label>
       <label class="wide-field">Subject<input name="subject" required minlength="3" maxlength="180" placeholder="Briefly describe the issue"></label>
       <label class="wide-field">Description<textarea name="description" required minlength="10" rows="4" placeholder="Explain the issue and when it occurred"></textarea></label>
-      <label class="wide-field">Photos (optional)<input name="photos" type="file" accept="image/*" capture="environment" multiple><small>Attach up to 5 images, maximum 10 MB each. You can use the camera or choose existing images.</small></label>
+      <div class="wide-field"><b>Photos (optional)</b><div class="record-form-actions"><label class="secondary-button">Take photo<input name="photos" type="file" accept="image/*" capture="environment" hidden multiple></label><label class="secondary-button">Choose from gallery<input name="photos" type="file" accept="image/*" hidden multiple></label></div><small>Attach up to 5 images, maximum 10 MB each.</small></div>
     </div>
     <div class="record-form-actions"><button class="primary-button" type="submit">Submit complaint</button></div>
     <p class="form-message" id="customerComplaintMessage" role="status"></p>
