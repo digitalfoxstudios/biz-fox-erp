@@ -242,10 +242,24 @@ async function renderDataTable(config){
  if(error){table.innerHTML=`<p class="form-error">${escapeHtml(error.message)}</p>`;return;}
  if(!data?.length){table.innerHTML='<div class="empty-records">No records yet. Select <b>Add new</b> when you are ready to create the first record.</div>';return;}
  const signedFiles={};
+ let grievanceEmployees=[];
+ if(config.table==="grievances"){
+  const staffResult=await supabase.from("employees").select("id,user_id,full_name,employee_code").eq("organization_id",currentOrg.id).eq("employment_status","active").order("full_name");
+  if(staffResult.error){table.innerHTML=`<p class="form-error">Could not load employees for assignment: ${escapeHtml(staffResult.error.message)}</p>`;return;}
+  grievanceEmployees=(staffResult.data||[]).filter(employee=>employee.user_id);
+ }
  if(config.table==="office_files"){await Promise.all(data.filter(row=>row.storage_path).map(async row=>{const {data:link}=await supabase.storage.from("office-documents").createSignedUrl(row.storage_path,3600);if(link?.signedUrl)signedFiles[row.id]=link.signedUrl;}));}
  const canManage=!config.readOnly;
- table.innerHTML=`<div class="table-scroll"><table><thead><tr>${config.columns.map(c=>`<th>${escapeHtml(c.replaceAll("_"," "))}</th>`).join("")}${config.table==="employees"?"<th>Staff login</th>":""}${canManage?"<th>Actions</th>":""}</tr></thead><tbody>${data.map(row=>`<tr>${config.columns.map(c=>`<td>${c==="storage_path"&&signedFiles[row.id]?`<a href="${escapeHtml(signedFiles[row.id])}" target="_blank" rel="noopener">Download</a>`:formatCell(row[c])}</td>`).join("")}${config.table==="employees"?`<td>${row.employment_status==="active"?`<button type="button" class="secondary-button" data-create-staff-login="${row.id}">${row.user_id?"Set / Reset credentials":"Create username & password"}</button>`:"Set status to Active"}</td>`:""}${canManage?`<td><button type="button" class="secondary-button" data-edit-record="${row.id}">Edit</button> <button type="button" class="secondary-button" data-delete-record="${row.id}">Delete</button></td>`:""}</tr>`).join("")}</tbody></table></div>`;
+ table.innerHTML=`<div class="table-scroll"><table><thead><tr>${config.columns.map(c=>`<th>${escapeHtml(c.replaceAll("_"," "))}</th>`).join("")}${config.table==="employees"?"<th>Staff login</th>":""}${canManage?"<th>Actions</th>":""}</tr></thead><tbody>${data.map(row=>`<tr>${config.columns.map(c=>`<td>${c==="storage_path"&&signedFiles[row.id]?`<a href="${escapeHtml(signedFiles[row.id])}" target="_blank" rel="noopener">Download</a>`:formatCell(row[c])}</td>`).join("")}${config.table==="employees"?`<td>${row.employment_status==="active"?`<button type="button" class="secondary-button" data-create-staff-login="${row.id}">${row.user_id?"Set / Reset credentials":"Create username & password"}</button>`:"Set status to Active"}</td>`:""}${canManage?`<td>${config.table==="grievances"?`<div class="record-form-actions"><select aria-label="Assign complaint to employee" data-grievance-assignee="${row.id}"><option value="">Select employee</option>${grievanceEmployees.map(employee=>`<option value="${employee.user_id}" ${row.assigned_to===employee.user_id?"selected":""}>${escapeHtml(employee.full_name)} · ${escapeHtml(employee.employee_code||"")}</option>`).join("")}</select><button type="button" class="secondary-button" data-assign-grievance="${row.id}">Assign</button></div>`:""} <button type="button" class="secondary-button" data-edit-record="${row.id}">Edit</button> <button type="button" class="secondary-button" data-delete-record="${row.id}">Delete</button></td>`:""}</tr>`).join("")}</tbody></table></div>`;
  if(canManage){
+  table.querySelectorAll("[data-assign-grievance]").forEach(button=>button.addEventListener("click",async()=>{
+   const row=data.find(item=>item.id===button.dataset.assignGrievance);const select=table.querySelector(`[data-grievance-assignee="${button.dataset.assignGrievance}"]`);const assignee=select?.value||"";
+   if(!row||!assignee){showMessage("Select an active employee with a login account before assigning this complaint.");return;}
+   button.disabled=true;button.textContent="Assigning…";
+   const {error:assignError}=await supabase.from("grievances").update({assigned_to:assignee,status:"assigned",resolved_at:null,updated_at:new Date().toISOString()}).eq("id",row.id).eq("organization_id",currentOrg.id);
+   if(assignError){showMessage("Complaint assignment failed: "+assignError.message);button.disabled=false;button.textContent="Assign";return;}
+   showMessage("Complaint "+(row.tracking_number||"")+" assigned successfully.");await renderDataTable(config);
+  }));
   table.querySelectorAll("[data-create-staff-login]").forEach(button=>button.addEventListener("click",async()=>{
    const employee=data.find(item=>item.id===button.dataset.createStaffLogin);if(!employee)return;
    const username=prompt("Create a username for "+employee.full_name+":");if(username===null)return;
