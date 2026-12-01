@@ -97,6 +97,24 @@ class NativeBizFoxApi(context:Context){
   return (0 until result.length()).map{result.getJSONObject(it)}
  }
 
+ suspend fun invokeFunction(name:String,payload:JSONObject,s:NativeSession):JSONObject{
+  return request("POST","/functions/v1/$name",payload,s.accessToken)
+ }
+
+ suspend fun createEmployee(fullName:String,designation:String,username:String,password:String,s:NativeSession):JSONObject{
+  val org=organizationId(s)
+  val payload=JSONObject().put("organization_id",org).put("full_name",fullName.trim())
+   .put("designation",designation.trim().ifBlank{JSONObject.NULL}).put("employment_status","active").put("created_by",s.userId)
+  val inserted=insertRecord("employees",payload,s)
+  if(inserted.length()==0)throw IOException("Employee record was not returned by the database.")
+  val employee=inserted.getJSONObject(0)
+  if(username.isNotBlank()||password.isNotBlank()){
+   if(username.isBlank()||password.isBlank())throw IOException("Enter both a staff username and password, or leave both blank.")
+   invokeFunction("admin-create-staff",JSONObject().put("organization_id",org).put("employee_id",employee.getString("id")).put("username",username).put("password",password),s)
+  }
+  return employee
+ }
+
  suspend fun insertRecord(table:String,payload:JSONObject,s:NativeSession):JSONArray{
   return requestArray("POST","/rest/v1/$table",payload,s.accessToken)
  }
