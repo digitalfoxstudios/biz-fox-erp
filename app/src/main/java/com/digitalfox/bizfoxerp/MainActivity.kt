@@ -63,6 +63,13 @@ class MainActivity:ComponentActivity(){
  var employeeDesignation by remember{mutableStateOf("")}
  var employeeUsername by remember{mutableStateOf("")}
  var employeePassword by remember{mutableStateOf("")}
+ var customerName by remember{mutableStateOf("")}
+ var customerPhone by remember{mutableStateOf("")}
+ var billingAddress by remember{mutableStateOf("")}
+ var shippingAddress by remember{mutableStateOf("")}
+ var sameAddress by remember{mutableStateOf(true)}
+ var customerUsername by remember{mutableStateOf("")}
+ var customerPassword by remember{mutableStateOf("")}
  var createMode by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
  var description by remember{mutableStateOf("")}
@@ -169,7 +176,7 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Add customer";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="employee"){
       OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -185,7 +192,7 @@ class MainActivity:ComponentActivity(){
      }
      Spacer(Modifier.height(12.dp))
      Button(onClick={
-      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
+      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}\n      if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
       if(createMode!="employee"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
@@ -243,8 +250,8 @@ class MainActivity:ComponentActivity(){
       }
      }
     }
-    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees"))||(role=="customer"&&page=="My Complaints")){
-     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";else->"complaint"};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";else->"New complaint"})}
+    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers"))||(role=="customer"&&page=="My Complaints")){
+     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";else->"complaint"};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
      Text("Select a task to submit your work report.",color=Color.Gray,modifier=Modifier.padding(16.dp))
