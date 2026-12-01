@@ -63,6 +63,7 @@ class MainActivity:ComponentActivity(){
  var reportTask by remember{mutableStateOf<JSONObject?>(null)}
  var reportText by remember{mutableStateOf("")}
  var reportIsComplaint by remember{mutableStateOf(false)}
+ var reportCompleted by remember{mutableStateOf(false)}
  var assignTarget by remember{mutableStateOf<JSONObject?>(null)}
  var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
  var assignSelected by remember{mutableStateOf("")}
@@ -214,11 +215,11 @@ class MainActivity:ComponentActivity(){
          if(page=="My Tasks"||page=="Tasks & Work"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
-         if(page=="Complaints"&&role=="admin"){
+         if((page=="Complaints"||page=="Tasks & Work")&&role=="admin"){
           TextButton(onClick={
            val s=session?:return@TextButton
            scope.launch{try{employeeRows=api.loadWorkspace(s,"Employees","admin");assignTarget=row;assignSelected=""}catch(e:Exception){error=e.message?: "Could not load employees"}}
-          }){Text("Assign complaint")}
+          }){Text(if(page=="Complaints")"Assign complaint" else "Assign task")}
          }
          if(page=="Complaints"&&role=="staff"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=true}){Text("Submit completion report")}
@@ -260,8 +261,9 @@ class MainActivity:ComponentActivity(){
     loading=true
     scope.launch{
      try{
-      api.updateRecord("grievances",target.getString("id"),JSONObject().put("assigned_to",assignSelected).put("status","assigned"),s)
-      assignTarget=null;notice="Complaint assigned.";load(page)
+      val isTask=page=="Tasks & Work"
+      api.updateRecord(if(isTask)"tasks" else "grievances",target.getString("id"),JSONObject().put("assigned_to",assignSelected).put("status",if(isTask)"pending" else "assigned"),s)
+      assignTarget=null;notice=if(isTask)"Task assigned." else "Complaint assigned.";load(page)
      }catch(e:Exception){error=e.message?: "Assignment failed"}
      loading=false
     }
@@ -271,7 +273,9 @@ class MainActivity:ComponentActivity(){
  }
  if(reportTask!=null){
   AlertDialog(onDismissRequest={reportTask=null},title={Text(if(reportIsComplaint)"Complete complaint" else "Submit work report")},text={
-   Column{Text(reportTask?.optString("title").orEmpty(),fontWeight=FontWeight.Bold);OutlinedTextField(reportText,{reportText=it},label={Text("Work completed / progress")},minLines=3,modifier=Modifier.fillMaxWidth())}
+   Column{Text(reportTask?.optString("title").orEmpty().ifBlank{reportTask?.optString("subject").orEmpty()},fontWeight=FontWeight.Bold)
+    OutlinedTextField(reportText,{reportText=it},label={Text("Work completed / progress")},minLines=3,modifier=Modifier.fillMaxWidth())
+    if(!reportIsComplaint){Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=reportCompleted,onCheckedChange={reportCompleted=it});Text("Mark task as completed")}}}
   },confirmButton={
    TextButton(onClick={
     val s=session?:return@TextButton;val task=reportTask?:return@TextButton
@@ -284,11 +288,13 @@ class MainActivity:ComponentActivity(){
        api.updateRecord("grievances",task.getString("id"),payload,s)
        notice="Complaint completion report submitted."
       }else{
-       val payload=JSONObject().put("organization_id",api.organizationId(s)).put("task_id",task.getString("id")).put("submitted_by",s.userId).put("work_done",reportText.trim()).put("task_status","in_progress").put("report_status","pending_review")
+       val payload=JSONObject().put("organization_id",api.organizationId(s)).put("task_id",task.getString("id")).put("submitted_by",s.userId).put("work_done",reportText.trim()).put("task_status",if(reportCompleted)"completed" else "in_progress").put("report_status","pending_review")
        api.insertRecord("task_reports",payload,s)
-       notice="Work report submitted."
+       if(reportCompleted)api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","completed"),s)
+       else api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
+       notice=if(reportCompleted)"Task completion report submitted." else "Work report submitted."
       }
-      reportTask=null;reportText="";reportIsComplaint=false;load(page)
+      reportTask=null;reportText="";reportIsComplaint=false;reportCompleted=false;load(page)
      }catch(e:Exception){error=e.message?: "Report submission failed"}
      loading=false
     }
