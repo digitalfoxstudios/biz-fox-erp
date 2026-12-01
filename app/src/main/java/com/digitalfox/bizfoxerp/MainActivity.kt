@@ -237,6 +237,14 @@ class MainActivity:ComponentActivity(){
      }else{
       OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
       OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
+      if(createMode=="complaint"&&role=="customer"){
+       Text("Attach site / complaint photo (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
+       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        OutlinedButton(onClick={cameraPicker.launch(null)}){Icon(Icons.Default.PhotoCamera,null);Spacer(Modifier.width(4.dp));Text("Camera")}
+        OutlinedButton(onClick={galleryPicker.launch("image/*")}){Icon(Icons.Default.Image,null);Spacer(Modifier.width(4.dp));Text("Gallery")}
+       }
+       Text(if(reportPhoto!=null)"Photo attached" else "No photo selected",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+      }
      }
      Spacer(Modifier.height(12.dp))
      Button(onClick={
@@ -285,9 +293,16 @@ class MainActivity:ComponentActivity(){
         }else{
          val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category","General service").put("priority","normal").put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
          if(role=="customer"){val cid=api.customerId(s)?:throw IllegalStateException("Customer profile is not linked.");payload.put("customer_id",cid)}
-         api.insertRecord("grievances",payload,s)
+         val created=api.insertRecord("grievances",payload,s)
+         if(role=="customer"&&reportPhoto!=null){
+          if(created.length()==0)throw IllegalStateException("Complaint was saved but no record ID was returned.")
+          val grievanceId=created.getJSONObject(0).getString("id")
+          val path=org+"/"+s.userId+"/"+System.currentTimeMillis()+".jpg"
+          api.uploadImage("customer-complaints",path,reportPhoto!!,s)
+          api.updateRecord("grievances",grievanceId,JSONObject().put("photo_paths",JSONArray().put(path)),s)
+         }
         }
-        title="";description="";createMode="";if(notice.isBlank())notice="Saved successfully.";load(page)
+        title="";description="";reportPhoto=null;createMode="";if(notice.isBlank())notice="Saved successfully.";load(page)
        }catch(e:Exception){error=e.message?: "Could not save record"}
        loading=false
       }
