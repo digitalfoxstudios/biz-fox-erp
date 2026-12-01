@@ -438,7 +438,7 @@ class MainActivity:ComponentActivity(){
    }else{
     LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
      if(page=="Chat"){
-      item{ChatScreen(api,session?:return@item,role,Modifier.fillMaxWidth().height(590.dp))}
+      item{ChatScreen(api,session!!,role,Modifier.fillMaxWidth().height(590.dp))}
      }else if(page=="Dashboard"&&role=="admin"){
       val taskRows=rows.filter{it.optString("_kind")=="task"}
       val complaintRows=rows.filter{it.optString("_kind")=="complaint"}
