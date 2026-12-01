@@ -490,7 +490,7 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
-       val heading=row.optString("original_name").ifBlank{row.optString("invoice_number")}.ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("work_done").ifBlank{row.optString("customer_name")}.ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
+       val heading=listOf(row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"
        val sub=if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
@@ -643,7 +643,7 @@ class MainActivity:ComponentActivity(){
     val s=session?:return@TextButton
     loading=true;error=""
     scope.launch{try{
-     api.updateRecord("task_reports",report.getString("id"),JSONObject().put("report_status","approved").put("manager_feedback",reviewFeedback.trim().ifBlank{JSONObject.NULL}),s)
+     api.updateRecord("task_reports",report.getString("id"),JSONObject().put("report_status","approved").put("manager_feedback",reviewFeedback.trim()),s)
      if(report.optString("task_status")=="completed")api.updateRecord("tasks",report.getString("task_id"),JSONObject().put("status","completed"),s)
      selectedReview=null;notice="Work report approved.";rows=api.loadWorkspace(s,"Reports",role)
     }catch(e:Exception){error=e.message?:"Could not approve report."}
