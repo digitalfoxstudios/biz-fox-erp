@@ -522,7 +522,7 @@ class MainActivity:ComponentActivity(){
          }else if(page=="Quotations"){
           Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
          }else if(row.optString("status").isNotBlank())Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
-         if(page=="My Tasks"||page=="Tasks & Work"){
+         if(role=="staff"&&page=="My Tasks"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
          if((page=="Complaints"||page=="Tasks & Work")&&role=="admin"){
