@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.json.JSONArray
+import java.time.LocalDate
+import java.time.Instant
 
 private val Navy=Color(0xFF17253B)
 private val Orange=Color(0xFFE77B18)
@@ -272,6 +274,41 @@ class MainActivity:ComponentActivity(){
     }
     if(role=="staff"&&page=="My Tasks"){
      Text("Select a task to submit your work report.",color=Color.Gray,modifier=Modifier.padding(16.dp))
+    }
+    if(role=="staff"&&page=="Attendance"){
+     val today=LocalDate.now().toString()
+     val todayRecord=rows.firstOrNull{it.optString("attendance_date")==today}
+     Card(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+      Column(Modifier.fillMaxWidth().padding(16.dp)){
+       Text("Today's attendance",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+       Text(if(todayRecord==null)"Not checked in yet" else if(todayRecord.isNull("check_out"))"Checked in · "+todayRecord.optString("check_in") else "Completed · "+todayRecord.optString("check_in")+" to "+todayRecord.optString("check_out"),color=Color.Gray,modifier=Modifier.padding(top=6.dp))
+       Spacer(Modifier.height(10.dp))
+       Button(onClick={
+        val s=session?:return@Button
+        loading=true;error="";notice=""
+        scope.launch{
+         try{
+          val org=api.organizationId(s)
+          val employee=api.employeeId(s)
+          if(todayRecord==null){
+           val payload=JSONObject().put("organization_id",org).put("employee_id",employee).put("attendance_date",today).put("check_in",Instant.now().toString()).put("status","present").put("recorded_by",s.userId)
+           api.insertRecord("attendance_records",payload,s)
+           notice="Attendance check-in recorded."
+          }else if(todayRecord.isNull("check_out")){
+           api.updateRecord("attendance_records",todayRecord.getString("id"),JSONObject().put("check_out",Instant.now().toString()),s)
+           notice="Attendance check-out recorded."
+          }else{
+           notice="Today's attendance is already complete."
+          }
+          rows=api.loadWorkspace(s,"Attendance",role)
+         }catch(e:Exception){error=e.message?: "Attendance could not be saved."}
+         loading=false
+        }
+       },enabled=!loading&&(todayRecord==null||todayRecord.isNull("check_out")),modifier=Modifier.fillMaxWidth()){
+        Text(if(todayRecord==null)"Check in" else if(todayRecord.isNull("check_out"))"Check out" else "Attendance completed")
+       }
+      }
+     }
     }
    }
   }
