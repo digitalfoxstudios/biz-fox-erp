@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.json.JSONArray
 import java.time.LocalDate
@@ -57,6 +58,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun BizFoxRoot(api:NativeBizFoxApi){
+ var showSplash by remember{mutableStateOf(true)}
  var session by remember{mutableStateOf(api.savedSession())}
  var role by remember{mutableStateOf("")}
  var name by remember{mutableStateOf("")}
@@ -153,6 +155,8 @@ class MainActivity:ComponentActivity(){
   }
  }
 
+ LaunchedEffect(Unit){delay(3000);showSplash=false}
+
  LaunchedEffect(session?.accessToken){
   val s=session
   if(s!=null){
@@ -163,11 +167,27 @@ class MainActivity:ComponentActivity(){
   }
  }
 
- if(session==null){
-  Column(Modifier.fillMaxSize().background(Canvas).padding(24.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.Center){
-   Text("BIZ FOX",color=Orange,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-   Text("ERP",color=Navy,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.ExtraBold)
-   Spacer(Modifier.height(8.dp))
+ if(showSplash){
+  Box(Modifier.fillMaxSize().background(Navy),contentAlignment=Alignment.Center){
+   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP",modifier=Modifier.size(142.dp))
+    Spacer(Modifier.height(22.dp))
+    Text("BIZ FOX",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=3.sp,style=MaterialTheme.typography.headlineMedium)
+    Text("ERP",color=Orange,fontWeight=FontWeight.Bold,letterSpacing=5.sp,style=MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(14.dp))
+    Text("BUSINESS MANAGEMENT, SIMPLIFIED",color=Color(0xFFCFD8E5),letterSpacing=1.3.sp,style=MaterialTheme.typography.labelSmall)
+    Spacer(Modifier.height(30.dp))
+    CircularProgressIndicator(Modifier.size(22.dp),color=Orange,strokeWidth=2.dp)
+   }
+  }
+ }else if(session==null){
+  Box(Modifier.fillMaxSize().background(Navy).padding(14.dp),contentAlignment=Alignment.Center){
+   Column(Modifier.fillMaxWidth().widthIn(max=480.dp).background(Color.White,RoundedCornerShape(28.dp)).padding(horizontal=22.dp,vertical=24.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally){
+    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(86.dp))
+    Spacer(Modifier.height(10.dp))
+    Text("BIZ FOX ERP",color=Navy,fontWeight=FontWeight.ExtraBold,letterSpacing=1.8.sp,style=MaterialTheme.typography.headlineSmall)
+    Text("Your business. One connected workspace.",color=Color(0xFF738096),style=MaterialTheme.typography.bodySmall)
+    Spacer(Modifier.height(20.dp))
    if(!registerMode){
     Text("Sign in to your workspace",color=Color.Gray)
     Spacer(Modifier.height(22.dp))
