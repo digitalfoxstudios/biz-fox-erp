@@ -517,7 +517,39 @@ class MainActivity:ComponentActivity(){
          if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(role=="admin"&&page in listOf("Customers","Employees","Tasks & Work","Complaints"))Button(onClick={if(page=="Customers"){editCustomer=row;editCustomerName=row.optString("customer_name");editCustomerPhone=row.optString("phone");editBillingAddress=row.optString("billing_address");editShippingAddress=row.optString("shipping_address");editCustomerStatus=row.optString("status").ifBlank{"active"})}else{editGenericRecord=row;editGenericField1=when(page){"Employees"->row.optString("full_name");"Tasks & Work"->row.optString("title");else->row.optString("subject")};editGenericField2=when(page){"Employees"->row.optString("designation");"Tasks & Work"->row.optString("description");else->row.optString("description")};editGenericField3=when(page){"Employees"->row.optString("employment_status");else->row.optString("status")}},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Icon(Icons.Default.Edit,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Edit")}
+           if (role == "admin" && page in listOf("Customers", "Employees", "Tasks & Work", "Complaints")) {
+            Button(
+             onClick = {
+              if (page == "Customers") {
+               editCustomer = row
+               editCustomerName = row.optString("customer_name")
+               editCustomerPhone = row.optString("phone")
+               editBillingAddress = row.optString("billing_address")
+               editShippingAddress = row.optString("shipping_address")
+               editCustomerStatus = row.optString("status").ifBlank { "active" }
+              } else {
+               editGenericRecord = row
+               editGenericField1 = when (page) {
+                "Employees" -> row.optString("full_name")
+                "Tasks & Work" -> row.optString("title")
+                else -> row.optString("subject")
+               }
+               editGenericField2 = when (page) {
+                "Employees" -> row.optString("designation")
+                else -> row.optString("description")
+               }
+               editGenericField3 = if (page == "Employees") row.optString("employment_status") else row.optString("status")
+              }
+             },
+             modifier = Modifier.weight(1f),
+             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+             colors = ButtonDefaults.buttonColors(containerColor = Orange)
+            ) {
+             Icon(Icons.Default.Edit, null, Modifier.size(17.dp))
+             Spacer(Modifier.width(5.dp))
+             Text("Edit")
+            }
+           }
          }
          if(page=="Complaints"||page=="My Complaints"){
           val tracking=row.optString("tracking_number")
