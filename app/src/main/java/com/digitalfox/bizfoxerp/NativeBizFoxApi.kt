@@ -115,8 +115,8 @@ class NativeBizFoxApi(context:Context){
     if(role=="admin"){
      add("employee","/rest/v1/employees?select=id,employment_status&organization_id=eq.$org&employment_status=eq.active&limit=1000")
      add("customer","/rest/v1/customers?select=id,status&organization_id=eq.$org&status=eq.active&limit=1000")
-     add("task","/rest/v1/tasks?select=id,title,status,created_at&organization_id=eq.$org&order=created_at.desc&limit=100")
-     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&order=created_at.desc&limit=100")
+     add("task","/rest/v1/tasks?select=id,title,status,created_at&organization_id=eq.$org&order=created_at.desc&limit=1000")
+     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&order=created_at.desc&limit=1000")
      add("attendance","/rest/v1/attendance_records?select=id,attendance_date,status&organization_id=eq.$org&attendance_date=eq.${LocalDate.now()}&limit=1000")
      add("invoice","/rest/v1/invoices?select=id,grand_total,amount_paid,payment_status,invoice_number,created_at&organization_id=eq.$org&order=created_at.desc&limit=1000")
     }else if(role=="staff"){
