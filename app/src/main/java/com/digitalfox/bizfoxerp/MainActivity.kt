@@ -58,6 +58,7 @@ class MainActivity:ComponentActivity(){
  var description by remember{mutableStateOf("")}
  var reportTask by remember{mutableStateOf<JSONObject?>(null)}
  var reportText by remember{mutableStateOf("")}
+ var reportIsComplaint by remember{mutableStateOf(false)}
  var assignTarget by remember{mutableStateOf<JSONObject?>(null)}
  var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
  var assignSelected by remember{mutableStateOf("")}
@@ -192,7 +193,7 @@ class MainActivity:ComponentActivity(){
          if(sub.isNotBlank())Text(sub,color=Color.Gray,modifier=Modifier.padding(top=5.dp))
          if(row.optString("status").isNotBlank())Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
          if(page=="My Tasks"||page=="Tasks & Work"){
-          TextButton(onClick={reportTask=row;reportText=""}){Text("Submit work report")}
+          TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
          if(page=="Complaints"&&role=="admin"){
           TextButton(onClick={
@@ -201,7 +202,7 @@ class MainActivity:ComponentActivity(){
           }){Text("Assign complaint")}
          }
          if(page=="Complaints"&&role=="staff"){
-          TextButton(onClick={reportTask=row;reportText=""}){Text("Update complaint")}
+          TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=true}){Text("Submit completion report")}
          }
         }
        }
@@ -250,7 +251,7 @@ class MainActivity:ComponentActivity(){
   )
  }
  if(reportTask!=null){
-  AlertDialog(onDismissRequest={reportTask=null},title={Text("Submit work report")},text={
+  AlertDialog(onDismissRequest={reportTask=null},title={Text(if(reportIsComplaint)"Complete complaint" else "Submit work report")},text={
    Column{Text(reportTask?.optString("title").orEmpty(),fontWeight=FontWeight.Bold);OutlinedTextField(reportText,{reportText=it},label={Text("Work completed / progress")},minLines=3,modifier=Modifier.fillMaxWidth())}
   },confirmButton={
    TextButton(onClick={
@@ -259,8 +260,16 @@ class MainActivity:ComponentActivity(){
     loading=true
     scope.launch{
      try{
-      val payload=JSONObject().put("organization_id",api.organizationId(s)).put("task_id",task.getString("id")).put("submitted_by",s.userId).put("work_done",reportText.trim()).put("task_status","in_progress").put("report_status","pending_review")
-      api.insertRecord("task_reports",payload,s);reportTask=null;reportText="";notice="Work report submitted.";load(page)
+      if(reportIsComplaint){
+       val payload=JSONObject().put("resolution_notes",reportText.trim()).put("completion_report",reportText.trim()).put("status","resolved")
+       api.updateRecord("grievances",task.getString("id"),payload,s)
+       notice="Complaint completion report submitted."
+      }else{
+       val payload=JSONObject().put("organization_id",api.organizationId(s)).put("task_id",task.getString("id")).put("submitted_by",s.userId).put("work_done",reportText.trim()).put("task_status","in_progress").put("report_status","pending_review")
+       api.insertRecord("task_reports",payload,s)
+       notice="Work report submitted."
+      }
+      reportTask=null;reportText="";reportIsComplaint=false;load(page)
      }catch(e:Exception){error=e.message?: "Report submission failed"}
      loading=false
     }
