@@ -1,6 +1,12 @@
 package com.digitalfox.bizfoxerp
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -64,6 +70,14 @@ class MainActivity:ComponentActivity(){
  var reportText by remember{mutableStateOf("")}
  var reportIsComplaint by remember{mutableStateOf(false)}
  var reportCompleted by remember{mutableStateOf(false)}
+ var reportPhoto by remember{mutableStateOf<ByteArray?>(null)}
+ val context=LocalContext.current
+ val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->
+  if(uri!=null){try{reportPhoto=context.contentResolver.openInputStream(uri)?.use{it.readBytes()};error=""}catch(e:Exception){error="Could not read selected image."}}
+ }
+ val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap:Bitmap?->
+  if(bitmap!=null){val stream=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,88,stream);reportPhoto=stream.toByteArray();error=""}
+ }
  var assignTarget by remember{mutableStateOf<JSONObject?>(null)}
  var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
  var assignSelected by remember{mutableStateOf("")}
@@ -272,9 +286,14 @@ class MainActivity:ComponentActivity(){
   )
  }
  if(reportTask!=null){
-  AlertDialog(onDismissRequest={reportTask=null},title={Text(if(reportIsComplaint)"Complete complaint" else "Submit work report")},text={
+  AlertDialog(onDismissRequest={reportTask=null;reportPhoto=null},title={Text(if(reportIsComplaint)"Complete complaint" else "Submit work report")},text={
    Column{Text(reportTask?.optString("title").orEmpty().ifBlank{reportTask?.optString("subject").orEmpty()},fontWeight=FontWeight.Bold)
     OutlinedTextField(reportText,{reportText=it},label={Text("Work completed / progress")},minLines=3,modifier=Modifier.fillMaxWidth())
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+     OutlinedButton(onClick={cameraPicker.launch(null)}){Icon(Icons.Default.PhotoCamera,null);Spacer(Modifier.width(4.dp));Text("Camera")}
+     OutlinedButton(onClick={galleryPicker.launch("image/*")}){Icon(Icons.Default.Image,null);Spacer(Modifier.width(4.dp));Text("Gallery")}
+    }
+    Text(if(reportPhoto!=null)"Photo attached" else "Photo optional",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
     if(!reportIsComplaint){Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=reportCompleted,onCheckedChange={reportCompleted=it});Text("Mark task as completed")}}}
   },confirmButton={
    TextButton(onClick={
@@ -289,16 +308,25 @@ class MainActivity:ComponentActivity(){
        notice="Complaint completion report submitted."
       }else{
        val payload=JSONObject().put("organization_id",api.organizationId(s)).put("task_id",task.getString("id")).put("submitted_by",s.userId).put("work_done",reportText.trim()).put("task_status",if(reportCompleted)"completed" else "in_progress").put("report_status","pending_review")
-       api.insertRecord("task_reports",payload,s)
+       val created=api.insertRecord("task_reports",payload,s)
+       if(created.length()==0)throw IllegalStateException("Report was saved but no report ID was returned.")
+       val reportId=created.getJSONObject(0).getString("id")
+       val photo=reportPhoto
+       if(photo!=null){
+        val org=api.organizationId(s)
+        val path=org+"/task-reports/"+reportId+"/"+s.userId+"/"+System.currentTimeMillis()+".jpg"
+        api.uploadImage("task-reports",path,photo,s)
+        api.updateRecord("task_reports",reportId,JSONObject().put("photo_paths",org.json.JSONArray().put(path)),s)
+       }
        if(reportCompleted)api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","completed"),s)
        else api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
        notice=if(reportCompleted)"Task completion report submitted." else "Work report submitted."
       }
-      reportTask=null;reportText="";reportIsComplaint=false;reportCompleted=false;load(page)
+      reportTask=null;reportText="";reportIsComplaint=false;reportCompleted=false;reportPhoto=null;load(page)
      }catch(e:Exception){error=e.message?: "Report submission failed"}
      loading=false
     }
    }){Text("Submit")}
-  },dismissButton={TextButton(onClick={reportTask=null}){Text("Cancel")}})
+  },dismissButton={TextButton(onClick={reportTask=null;reportPhoto=null}){Text("Cancel")}})
  }
 }
