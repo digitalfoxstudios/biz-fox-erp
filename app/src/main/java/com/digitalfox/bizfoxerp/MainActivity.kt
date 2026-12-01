@@ -393,9 +393,39 @@ class MainActivity:ComponentActivity(){
     }
    }else{
     LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-     if(page=="Dashboard"){
-      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome to Biz FOX ERP",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your company workspace",color=Color.LightGray);Spacer(Modifier.height(10.dp));Text("${rows.size} recent records",color=Color.White,style=MaterialTheme.typography.headlineMedium)}}}
-      items(menu.drop(1)){item->Card(onClick={page=item;load(item)},colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text(item,Modifier.weight(1f),color=Navy,fontWeight=FontWeight.SemiBold);Icon(Icons.Default.ChevronRight,null)}}}
+     if(page=="Dashboard"&&role=="admin"){
+      val taskRows=rows.filter{it.optString("_kind")=="task"}
+      val complaintRows=rows.filter{it.optString("_kind")=="complaint"}
+      val employeeCount=rows.count{it.optString("_kind")=="employee"}
+      val customerCount=rows.count{it.optString("_kind")=="customer"}
+      val invoiceRows=rows.filter{it.optString("_kind")=="invoice"}
+      val presentCount=rows.count{it.optString("_kind")=="attendance"}
+      val openTasks=taskRows.count{it.optString("status").lowercase() !in listOf("completed","cancelled","closed")}
+      val openComplaints=complaintRows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}
+      val outstanding=invoiceRows.filter{it.optString("payment_status").lowercase() !in listOf("paid","cancelled")}.sumOf{(it.optDouble("grand_total")-it.optDouble("amount_paid")).coerceAtLeast(0.0)}
+      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your company at a glance",color=Color(0xFFD7DFEA));Text(LocalDate.now().toString(),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=10.dp))}}}
+      item{Text("Business summary",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Employees",employeeCount.toString(),Icons.Default.Groups,Modifier.weight(1f));DashboardMetric("Customers",customerCount.toString(),Icons.Default.People,Modifier.weight(1f))}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open tasks",openTasks.toString(),Icons.Default.Assignment,Modifier.weight(1f));DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f))}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Present today",presentCount.toString(),Icons.Default.EventAvailable,Modifier.weight(1f));DashboardMetric("Outstanding","₹"+String.format(java.util.Locale.US,"%.0f",outstanding),Icons.Default.AccountBalanceWallet,Modifier.weight(1f))}}
+      item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=8.dp))}
+      item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Create task",Icons.Default.Add,Modifier.weight(1f)){createMode="task";title="";description=""};DashboardAction("Add employee",Icons.Default.PersonAdd,Modifier.weight(1f)){createMode="employee";employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""}};Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Add customer",Icons.Default.PersonAddAlt1,Modifier.weight(1f)){createMode="customer";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true};DashboardAction("New complaint",Icons.Default.ReportProblem,Modifier.weight(1f)){createMode="complaint";title="";description=""}};Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Quotation",Icons.Default.RequestQuote,Modifier.weight(1f)){page="Quotations";load("Quotations")};DashboardAction("Invoice",Icons.Default.ReceiptLong,Modifier.weight(1f)){page="Invoices";load("Invoices")}}}}
+      item{Text("Recent tasks",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=8.dp))}
+      items(taskRows.take(4)){r->Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(14.dp)){Text(r.optString("title").ifBlank{"Task"},color=Navy,fontWeight=FontWeight.SemiBold);Text(r.optString("status").replace("_"," ").uppercase(),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}}}
+      item{TextButton(onClick={page="Tasks & Work";load("Tasks & Work")}){Text("View all tasks")}}
+     }else if(page=="Dashboard"&&role=="staff"){
+      val active=rows.count{it.optString("_kind")=="task"&&it.optString("status").lowercase() !in listOf("completed","cancelled","closed")}
+      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your work overview",color=Color.LightGray)}}}
+      item{DashboardMetric("Active tasks",active.toString(),Icons.Default.Assignment,Modifier.fillMaxWidth())}
+      item{DashboardAction("My tasks",Icons.Default.Assignment,Modifier.fillMaxWidth()){page="My Tasks";load("My Tasks")}}
+      item{DashboardAction("Attendance",Icons.Default.EventAvailable,Modifier.fillMaxWidth()){page="Attendance";load("Attendance")}}
+      item{DashboardAction("My reports",Icons.Default.Analytics,Modifier.fillMaxWidth()){page="My Reports";load("My Reports")}}
+     }else if(page=="Dashboard"){
+      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your customer workspace",color=Color.LightGray)}}}
+      item{DashboardMetric("My open complaints",rows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}.toString(),Icons.Default.SupportAgent,Modifier.fillMaxWidth())}
+      item{DashboardAction("My complaints",Icons.Default.SupportAgent,Modifier.fillMaxWidth()){page="My Complaints";load("My Complaints")}}
+      item{DashboardAction("Invoices",Icons.Default.ReceiptLong,Modifier.fillMaxWidth()){page="Invoices";load("Invoices")}}
+      item{DashboardAction("Quotations",Icons.Default.RequestQuote,Modifier.fillMaxWidth()){page="Quotations";load("Quotations")}}
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
@@ -629,6 +659,25 @@ class MainActivity:ComponentActivity(){
     }
    }){Text("Submit")}
   },dismissButton={TextButton(onClick={reportTask=null;reportPhoto=null}){Text("Cancel")}})
+ }
+}
+
+@Composable private fun DashboardMetric(label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier){
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
+  Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){
+   Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(25.dp))
+   Spacer(Modifier.width(10.dp))
+   Column(Modifier.weight(1f)){Text(value,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text(label,color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+  }
+ }
+}
+@Composable private fun DashboardAction(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier,onClick:()->Unit){
+ Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp)){
+  Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
+   Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(21.dp))
+   Spacer(Modifier.width(8.dp))
+   Text(label,color=Navy,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelLarge)
+  }
  }
 }
 
