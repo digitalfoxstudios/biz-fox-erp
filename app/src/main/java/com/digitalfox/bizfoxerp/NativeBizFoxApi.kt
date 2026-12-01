@@ -190,7 +190,7 @@ class NativeBizFoxApi(context:Context){
   val result=request("POST","/storage/v1/object/sign/"+bucket+"/"+encodedPath,
    JSONObject().put("expiresIn",expiresInSeconds),s.accessToken)
   val signed=result.optString("signedURL").ifBlank { throw IOException("Storage did not return a download link.") }
-  if(signed.startsWith("http://")||signed.startsWith("https://")) signed else base+"/storage/v1"+(if(signed.startsWith("/")) signed else "/"+signed)
+  return if(signed.startsWith("http://")||signed.startsWith("https://")) signed else base+"/storage/v1"+(if(signed.startsWith("/")) signed else "/"+signed)
  }
 
  suspend fun registerMediaFile(organizationId:String,bucket:String,path:String,originalName:String,mimeType:String,sizeBytes:Long,entityType:String?,entityId:String?,s:NativeSession):JSONObject{
@@ -200,7 +200,7 @@ class NativeBizFoxApi(context:Context){
    .put("entity_id",entityId?.takeIf{it.isNotBlank()}?:JSONObject.NULL).put("uploaded_by",s.userId)
   val inserted=insertRecord("media_files",row,s)
   if(inserted.length()==0)throw IOException("File uploaded, but its file record was not saved. Contact an administrator before retrying.")
-  inserted.getJSONObject(0)
+  return inserted.getJSONObject(0)
  }
 
  suspend fun insertRecord(table:String,payload:JSONObject,s:NativeSession):JSONArray{
