@@ -13,6 +13,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -116,6 +123,7 @@ class MainActivity:ComponentActivity(){
  var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
  var assignSelected by remember{mutableStateOf("")}
  val scope= rememberCoroutineScope()
+ val drawerState= rememberDrawerState(DrawerValue.Closed)
 
  fun load(target:String=page){
   val s=session?:return
@@ -180,23 +188,84 @@ class MainActivity:ComponentActivity(){
    }
   }
  }else{
+  val menu=when(role){
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance")
+   else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile")
+  }
+  ModalNavigationDrawer(
+   drawerState=drawerState,
+   gesturesEnabled=true,
+   drawerContent={
+    ModalDrawerSheet(drawerContainerColor=Color(0xFFF9FAFC),drawerShape=RoundedCornerShape(topEnd=24.dp,bottomEnd=24.dp)){
+     Column(Modifier.fillMaxWidth().background(Navy).padding(horizontal=20.dp,vertical=24.dp)){
+      Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(66.dp))
+      Spacer(Modifier.height(14.dp))
+      Text("BIZ FOX",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp,style=MaterialTheme.typography.titleLarge)
+      Text("ENTERPRISE RESOURCE PLANNING",color=Color(0xFFD7DFEA),style=MaterialTheme.typography.labelSmall,letterSpacing=1.sp)
+      Spacer(Modifier.height(18.dp))
+      Text(name,color=Color.White,fontWeight=FontWeight.SemiBold)
+      Text(role.replaceFirstChar{it.uppercase()}+" workspace",color=Color(0xFFCAD3DF),style=MaterialTheme.typography.bodySmall)
+     }
+     Spacer(Modifier.height(14.dp))
+     Text("WORKSPACE",modifier=Modifier.padding(start=20.dp,bottom=8.dp),color=Color(0xFF7A8798),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+     menu.forEach{item->
+      val navIcon=when(item){
+       "Dashboard"->Icons.Default.Dashboard
+       "Tasks & Work","My Tasks"->Icons.Default.Assignment
+       "Complaints","My Complaints"->Icons.Default.SupportAgent
+       "Employees"->Icons.Default.Groups
+       "Customers"->Icons.Default.People
+       "Attendance"->Icons.Default.EventAvailable
+       "Quotations"->Icons.Default.RequestQuote
+       "Invoices"->Icons.Default.ReceiptLong
+       "Reports","My Reports"->Icons.Default.Analytics
+       else->Icons.Default.Folder
+      }
+      NavigationDrawerItem(
+       icon={Icon(navIcon,contentDescription=null)},
+       label={Text(item,fontWeight=if(page==item)FontWeight.SemiBold else FontWeight.Medium)},
+       selected=page==item,
+       onClick={page=item;createMode="";scope.launch{drawerState.close()};load(item)},
+       modifier=Modifier.padding(horizontal=12.dp,vertical=3.dp),
+       shape=RoundedCornerShape(14.dp),
+       colors=NavigationDrawerItemDefaults.colors(
+        selectedContainerColor=Color(0xFFFFEAD5),
+        selectedIconColor=Orange,
+        selectedTextColor=Navy,
+        unselectedIconColor=Color(0xFF66758A),
+        unselectedTextColor=Navy
+       )
+      )
+     }
+     Spacer(Modifier.weight(1f))
+     Divider(Modifier.padding(horizontal=18.dp),color=Color(0xFFE5E9EF))
+     NavigationDrawerItem(
+      icon={Icon(Icons.Default.Settings,contentDescription=null)},
+      label={Text("App settings")},
+      selected=false,onClick={scope.launch{drawerState.close()};notice="Settings will be available in a future update."},
+      modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
+     )
+     NavigationDrawerItem(
+      icon={Icon(Icons.Default.Logout,contentDescription=null)},
+      label={Text("Sign out")},
+      selected=false,onClick={api.clearSession();session=null;role="";scope.launch{drawerState.close()}},
+      modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
+     )
+     Spacer(Modifier.height(14.dp))
+     Text("Biz FOX ERP  ·  v2.0.0",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+    }
+   }
+  ){
   Column(Modifier.fillMaxSize().background(Canvas)){
    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+    IconButton(onClick={scope.launch{drawerState.open()}}){Icon(Icons.Default.Menu,contentDescription="Open navigation menu",tint=Navy)}
     Column(Modifier.weight(1f)){
      Text("BIZ FOX ERP",color=Orange,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
      Text(page,color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-     Text("$name · $role",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
     }
     IconButton(onClick={load()}){Icon(Icons.Default.Refresh,contentDescription="Refresh")}
-    IconButton(onClick={api.clearSession();session=null;role=""}){Icon(Icons.Default.Logout,contentDescription="Sign out")}
-   }
-   val menu=when(role){
-    "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports")
-    "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance")
-    else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile")
-   }
-   ScrollableTabRow(selectedTabIndex=menu.indexOf(page).coerceAtLeast(0),containerColor=Color.White){
-    menu.forEach{item->Tab(selected=page==item,onClick={page=item;createMode="";load(item)},text={Text(item)})}
+    IconButton(onClick={api.clearSession();session=null;role=""}){Icon(Icons.Default.AccountCircle,contentDescription="Sign out")}
    }
    if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
@@ -413,6 +482,7 @@ class MainActivity:ComponentActivity(){
      }
     }
    }
+  }
   }
  }
  if(assignTarget!=null){
