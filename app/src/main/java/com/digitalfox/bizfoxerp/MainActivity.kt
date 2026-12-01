@@ -2,6 +2,9 @@ package com.digitalfox.bizfoxerp
 
 import android.os.Bundle
 import android.graphics.Bitmap
+import android.graphics.pdf.PdfDocument
+import android.graphics.Paint
+import android.graphics.Typeface
 import java.io.ByteArrayOutputStream
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,6 +80,7 @@ class MainActivity:ComponentActivity(){
  var selectedCustomerId by remember{mutableStateOf("")}
  var selectedInvoice by remember{mutableStateOf<JSONObject?>(null)}
  var selectedDocument by remember{mutableStateOf<JSONObject?>(null)}
+ var pendingPdf by remember{mutableStateOf<Pair<JSONObject,Boolean>?>(null)}
  var paymentAmount by remember{mutableStateOf("")}
  var paymentMethod by remember{mutableStateOf("UPI")}
  var paymentReference by remember{mutableStateOf("")}
@@ -94,6 +98,14 @@ class MainActivity:ComponentActivity(){
  var reportCompleted by remember{mutableStateOf(false)}
  var reportPhoto by remember{mutableStateOf<ByteArray?>(null)}
  val context=LocalContext.current
+ val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
+  val pending=pendingPdf
+  if(uri!=null&&pending!=null){
+   try{context.contentResolver.openOutputStream(uri)?.use{it.write(buildDocumentPdf(pending.first,pending.second))};notice="PDF exported successfully."}
+   catch(e:Exception){error=e.message?: "Could not export PDF."}
+  }
+  pendingPdf=null
+ }
  val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->
   if(uri!=null){try{reportPhoto=context.contentResolver.openInputStream(uri)?.use{it.readBytes()};error=""}catch(e:Exception){error="Could not read selected image."}}
  }
@@ -466,7 +478,10 @@ class MainActivity:ComponentActivity(){
     if(doc.optString("terms").isNotBlank())Text("Terms: "+doc.optString("terms"))
     if(doc.optString("notes").isNotBlank())Text("Notes: "+doc.optString("notes"))
    }},
-   confirmButton={TextButton(onClick={selectedDocument=null}){Text("Close")}}
+   confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    TextButton(onClick={pendingPdf=doc to isInvoice;val number=if(isInvoice)doc.optString("invoice_number") else doc.optString("quotation_number");pdfLauncher.launch((number.ifBlank{if(isInvoice)"Invoice" else "Quotation"})+".pdf")}){Text("Export PDF")}
+    TextButton(onClick={selectedDocument=null}){Text("Close")}
+   }}
   )
  }
  if(selectedInvoice!=null){
@@ -545,4 +560,41 @@ class MainActivity:ComponentActivity(){
    }){Text("Submit")}
   },dismissButton={TextButton(onClick={reportTask=null;reportPhoto=null}){Text("Cancel")}})
  }
+}
+
+private fun buildDocumentPdf(data:JSONObject,isInvoice:Boolean):ByteArray{
+ val pdf=PdfDocument()
+ val page=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,1).create())
+ val canvas=page.canvas
+ val regular=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.DKGRAY;textSize=11f;typeface=Typeface.create("sans-serif",Typeface.NORMAL)}
+ val bold=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLACK;textSize=12f;typeface=Typeface.create("sans-serif",Typeface.BOLD)}
+ val brand=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(23,37,59);textSize=25f;typeface=Typeface.create("sans-serif",Typeface.BOLD)}
+ var y=58f
+ canvas.drawText("BIZ FOX ERP",40f,y,brand);y+=34f
+ canvas.drawText(if(isInvoice)"TAX INVOICE" else "QUOTATION",40f,y,bold)
+ val number=if(isInvoice)data.optString("invoice_number") else data.optString("quotation_number")
+ canvas.drawText(number,390f,y,bold);y+=24f
+ val date=if(isInvoice)data.optString("invoice_date") else data.optString("quotation_date")
+ canvas.drawText("Date: "+date,40f,y,regular)
+ if(isInvoice&&data.optString("due_date").isNotBlank())canvas.drawText("Due: "+data.optString("due_date"),390f,y,regular)
+ y+=24f;canvas.drawLine(40f,y,555f,y,regular);y+=28f
+ canvas.drawText("Description",40f,y,bold);canvas.drawText("Qty",340f,y,bold);canvas.drawText("Rate",405f,y,bold);canvas.drawText("Amount",490f,y,bold)
+ y+=14f;canvas.drawLine(40f,y,555f,y,regular);y+=24f
+ val items=data.optJSONArray("line_items")?:JSONArray()
+ for(i in 0 until items.length()){
+  val item=items.optJSONObject(i)?:continue
+  canvas.drawText(item.optString("description").take(42),40f,y,regular)
+  canvas.drawText(item.optString("quantity"),340f,y,regular)
+  canvas.drawText("Rs. "+item.optString("unit_price"),405f,y,regular)
+  canvas.drawText("Rs. "+item.optString("amount"),490f,y,regular);y+=25f
+ }
+ y+=8f;canvas.drawLine(330f,y,555f,y,regular);y+=24f
+ fun total(label:String,value:Double,strong:Boolean=false){canvas.drawText(label,350f,y,if(strong)bold else regular);canvas.drawText("Rs. "+String.format(java.util.Locale.US,"%.2f",value),475f,y,if(strong)bold else regular);y+=22f}
+ total("Subtotal",data.optDouble("subtotal"));total("Discount",data.optDouble("discount_amount"));total("Tax",data.optDouble("tax_amount"));total("Grand Total",data.optDouble("grand_total"),true)
+ if(isInvoice){y+=8f;total("Amount Paid",data.optDouble("amount_paid"));total("Balance",(data.optDouble("grand_total")-data.optDouble("amount_paid")).coerceAtLeast(0.0),true);canvas.drawText("Payment status: "+data.optString("payment_status").replace("_"," "),40f,y,regular);y+=24f}
+ else{canvas.drawText("Status: "+data.optString("status"),40f,y,regular);y+=24f}
+ if(data.optString("terms").isNotBlank()){y+=12f;canvas.drawText("Terms & Conditions",40f,y,bold);y+=20f;data.optString("terms").chunked(85).take(5).forEach{canvas.drawText(it,40f,y,regular);y+=16f}}
+ if(data.optString("notes").isNotBlank()){y+=10f;canvas.drawText("Notes",40f,y,bold);y+=20f;data.optString("notes").chunked(85).take(5).forEach{canvas.drawText(it,40f,y,regular);y+=16f}}
+ canvas.drawLine(40f,790f,555f,790f,regular);canvas.drawText("Generated by Biz FOX ERP",40f,812f,regular)
+ pdf.finishPage(page);val output=ByteArrayOutputStream();pdf.writeTo(output);pdf.close();return output.toByteArray()
 }
