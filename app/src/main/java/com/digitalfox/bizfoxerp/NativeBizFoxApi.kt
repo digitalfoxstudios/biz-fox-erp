@@ -102,6 +102,31 @@ class NativeBizFoxApi(context:Context){
   return if(rows.length()>0)rows.getJSONObject(0).optString("id").takeIf{it.isNotBlank()} else null
  }
 
+ suspend fun loadCustomerSites(s:NativeSession,role:String):List<JSONObject>{
+  val org=organizationId(s)
+  val cid=if(role=="customer")customerId(s) else null
+  val filter=if(cid!=null)"&customer_id=eq.$cid" else ""
+  val data=array("/rest/v1/customer_sites?select=*&organization_id=eq.$org$filter&status=eq.active&order=created_at.asc&limit=200",s.accessToken)
+  return (0 until data.length()).map{data.getJSONObject(it)}
+ }
+
+ suspend fun createCustomerSite(customerId:String,siteName:String,address:String,contactPerson:String,phone:String,notes:String,s:NativeSession):JSONObject{
+  require(siteName.trim().length>=2){"Enter a site name."}
+  require(address.trim().length>=5){"Enter the complete site address."}
+  val org=organizationId(s)
+  val ownCustomer=customerId(s)
+  if(ownCustomer!=null&&ownCustomer!=customerId)throw IOException("You can only add sites to your own customer account.")
+  val payload=JSONObject().put("organization_id",org).put("customer_id",customerId)
+   .put("site_name",siteName.trim()).put("site_address",address.trim())
+   .put("contact_person",contactPerson.trim().ifBlank{JSONObject.NULL})
+   .put("contact_phone",phone.trim().ifBlank{JSONObject.NULL})
+   .put("notes",notes.trim().ifBlank{JSONObject.NULL}).put("status","active")
+   .put("created_by",s.userId)
+  val inserted=insertRecord("customer_sites",payload,s)
+  if(inserted.length()==0)throw IOException("Work site was not saved.")
+  return inserted.getJSONObject(0)
+ }
+
  suspend fun loadWorkspace(s:NativeSession,page:String,role:String):List<JSONObject>{
   val org=organizationId(s)
   val path=when(page){
