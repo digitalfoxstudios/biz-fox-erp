@@ -73,6 +73,13 @@ class MainActivity:ComponentActivity(){
  var sameAddress by remember{mutableStateOf(true)}
  var customerUsername by remember{mutableStateOf("")}
  var customerPassword by remember{mutableStateOf("")}
+ var customerOptions by remember{mutableStateOf(listOf<JSONObject>())}
+ var selectedCustomerId by remember{mutableStateOf("")}
+ var documentItem by remember{mutableStateOf("")}
+ var documentQuantity by remember{mutableStateOf("1")}
+ var documentRate by remember{mutableStateOf("")}
+ var documentTax by remember{mutableStateOf("0")}
+ var documentDiscount by remember{mutableStateOf("0")}
  var createMode by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
  var description by remember{mutableStateOf("")}
@@ -192,6 +199,29 @@ class MainActivity:ComponentActivity(){
       Text("Customer portal login (optional)",fontWeight=FontWeight.SemiBold,color=Navy)
       OutlinedTextField(customerUsername,{customerUsername=it.lowercase()},label={Text("Customer username")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerPassword,{customerPassword=it},label={Text("Set password (minimum 10 characters)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     }else if(createMode=="quotation"||createMode=="invoice"){
+      Text("Select customer",fontWeight=FontWeight.SemiBold,color=Navy)
+      if(customerOptions.isEmpty())Text("No customers found. Add a customer first.",color=Color.Gray)
+      customerOptions.forEach{customer->
+       Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+        RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id")})
+        Column{Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(customer.optString("customer_code")+" · "+customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+       }
+      }
+      Divider()
+      OutlinedTextField(documentItem,{documentItem=it},label={Text("Item / service description")},modifier=Modifier.fillMaxWidth(),minLines=2)
+      OutlinedTextField(documentQuantity,{documentQuantity=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Quantity")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(documentRate,{documentRate=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Rate per unit (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(documentDiscount,{documentDiscount=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Discount (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(documentTax,{documentTax=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Tax (%)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      val qty=documentQuantity.toDoubleOrNull()?:0.0
+      val rate=documentRate.toDoubleOrNull()?:0.0
+      val disc=documentDiscount.toDoubleOrNull()?:0.0
+      val tax=documentTax.toDoubleOrNull()?:0.0
+      val subtotal=qty*rate
+      val taxable=(subtotal-disc).coerceAtLeast(0.0)
+      val taxAmount=taxable*tax/100.0
+      Text("Subtotal: ₹%.2f   Tax: ₹%.2f   Total: ₹%.2f".format(subtotal,taxAmount,taxable+taxAmount),color=Navy,fontWeight=FontWeight.SemiBold)
      }else if(createMode=="employee"){
       OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -207,6 +237,7 @@ class MainActivity:ComponentActivity(){
      Spacer(Modifier.height(12.dp))
      Button(onClick={
       if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
+      if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
       if(createMode!="employee"&&createMode!="customer"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
@@ -214,7 +245,29 @@ class MainActivity:ComponentActivity(){
       scope.launch{
        try{
         val org=api.organizationId(s)
-        if(createMode=="customer"){
+        if(createMode=="quotation"||createMode=="invoice"){
+         val qty=documentQuantity.toDouble()
+         val rate=documentRate.toDouble()
+         val discount=(documentDiscount.toDoubleOrNull()?:0.0)
+         val tax=(documentTax.toDoubleOrNull()?:0.0)
+         val subtotal=qty*rate
+         val taxable=(subtotal-discount).coerceAtLeast(0.0)
+         val taxAmount=taxable*tax/100.0
+         val total=taxable+taxAmount
+         val line=JSONObject().put("description",documentItem.trim()).put("quantity",qty).put("unit_price",rate).put("amount",subtotal)
+         val number=(if(createMode=="quotation")"QTN-" else "INV-")+System.currentTimeMillis().toString()
+         val payload=JSONObject().put("organization_id",org).put("customer_id",selectedCustomerId).put("line_items",JSONArray().put(line)).put("subtotal",subtotal).put("discount_amount",discount).put("tax_amount",taxAmount).put("grand_total",total).put("created_by",s.userId)
+         if(createMode=="quotation"){
+          payload.put("quotation_number",number).put("quotation_date",LocalDate.now().toString()).put("status","draft")
+          api.insertRecord("quotations",payload,s)
+          notice="Quotation "+number+" created successfully."
+         }else{
+          payload.put("invoice_number",number).put("invoice_date",LocalDate.now().toString()).put("amount_paid",0).put("payment_status","unpaid")
+          api.insertRecord("invoices",payload,s)
+          notice="Invoice "+number+" created successfully."
+         }
+         selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0"
+        }else if(createMode=="customer"){
          val customer=api.createCustomer(customerName,customerPhone,billingAddress,if(sameAddress)billingAddress else shippingAddress,customerUsername,customerPassword,s)
          notice="Customer "+customer.optString("customer_code")+" created successfully."
          customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
@@ -269,8 +322,8 @@ class MainActivity:ComponentActivity(){
       }
      }
     }
-    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers"))||(role=="customer"&&page=="My Complaints")){
-     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";else->"complaint"};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";else->"New complaint"})}
+    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Quotations","Invoices"))||(role=="customer"&&page=="My Complaints")){
+     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";"Quotations"->"quotation";"Invoices"->"invoice";else->"complaint"};if(page=="Quotations"||page=="Invoices"){selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers",role)}catch(e:Exception){error=e.message?: "Could not load customers"}}};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";"Quotations"->"Create quotation";"Invoices"->"Create invoice";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
      Text("Select a task to submit your work report.",color=Color.Gray,modifier=Modifier.padding(16.dp))
