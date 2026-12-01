@@ -196,7 +196,7 @@ class MainActivity:ComponentActivity(){
       }
      }
     }
-    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Customers","Employees"))||(role=="customer"&&page=="My Complaints")){
+    if((role=="admin"&&page in listOf("Tasks & Work","Complaints"))||(role=="customer"&&page=="My Complaints")){
      Button(onClick={createMode=if(page=="Tasks & Work")"task" else "complaint";title="";description="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(if(page=="Tasks & Work")"Create task" else "New complaint")}
     }
     if(role=="staff"&&page=="My Tasks"){
