@@ -737,7 +737,22 @@ class MainActivity:ComponentActivity(){
   val record=selectedRecord!!
   AlertDialog(onDismissRequest={selectedRecord=null},title={Text("Record details",color=Navy,fontWeight=FontWeight.Bold)},text={
    Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind")&&!record.isNull(it)}.forEach{key->
+    val assignedId=record.optString("assigned_to")
+    if(assignedId.isNotBlank()){
+     val assignedName=record.optString("_assigned_to_name").ifBlank{
+      if(assignedId==session?.userId)name else "Employee name unavailable"
+     }
+     Column{
+      Text("Assigned to",color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+      Text(assignedName,color=Navy,style=MaterialTheme.typography.bodyMedium)
+     }
+    }else if(record.has("assigned_to")){
+     Column{
+      Text("Assigned to",color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+      Text("Unassigned",color=Navy,style=MaterialTheme.typography.bodyMedium)
+     }
+    }
+    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind","assigned_to","_assigned_to_name","customer_id","grievance_id","task_id","employee_id","conversation_id")&&!it.endsWith("_id")&&!record.isNull(it)}.forEach{key->
      val value=record.opt(key)?.toString().orEmpty()
      if(value.isNotBlank()&&value!="null")Column{
       Text(key.replace("_"," ").replaceFirstChar{it.uppercase()},color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
