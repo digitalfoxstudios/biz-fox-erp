@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "17007119862",
+    "project_id": "bluestar-tech",
+    "storage_bucket": "bluestar-tech.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:17007119862:android:48c079b4ccf94b65a44bd7",
+        "android_client_info": {
+          "package_name": "com.digitalfox.bizfoxerp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "17007119862-3n7apivqh3c4aetdd0pbtdgl4bjlitud.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOTCU2-1HJu7kMtaP4N3tJY6hNgJoIDxs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "17007119862-3n7apivqh3c4aetdd0pbtdgl4bjlitud.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
