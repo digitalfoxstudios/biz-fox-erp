@@ -164,16 +164,42 @@ class NativeBizFoxApi(context:Context){
   return customer
  }
 
- suspend fun uploadImage(bucket:String,path:String,bytes:ByteArray,s:NativeSession):String=withContext(Dispatchers.IO){
-  val req=Request.Builder().url(base+"/storage/v1/object/"+bucket+"/"+path)
+ suspend fun uploadImage(bucket:String,path:String,bytes:ByteArray,s:NativeSession):String =
+  uploadFile(bucket,path,bytes,"image/jpeg",s)
+
+ suspend fun uploadFile(bucket:String,path:String,bytes:ByteArray,mimeType:String,s:NativeSession):String=withContext(Dispatchers.IO){
+  require(bucket in setOf("bizfox-chat-files","customer-complaints","office-documents","task-expenses","task-reports")) { "Unsupported storage bucket." }
+  require(bytes.isNotEmpty()) { "Select a file before uploading." }
+  val encodedPath=path.split("/").joinToString("/") { android.net.Uri.encode(it) }
+  val mediaType=mimeType.toMediaType()
+  val req=Request.Builder().url(base+"/storage/v1/object/"+bucket+"/"+encodedPath)
    .addHeader("apikey",key).addHeader("Authorization","Bearer "+s.accessToken)
-   .addHeader("Content-Type","image/jpeg").addHeader("x-upsert","false")
-   .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+   .addHeader("Content-Type",mimeType).addHeader("x-upsert","false")
+   .post(bytes.toRequestBody(mediaType)).build()
   client.newCall(req).execute().use{response->
    val text=response.body?.string().orEmpty()
-   if(!response.isSuccessful){val msg=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("error")}}catch(_:Exception){""};throw IOException(msg.ifBlank{"Image upload failed (${response.code})."})}
+   if(!response.isSuccessful){val msg=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("error")}}catch(_:Exception){""};throw IOException(msg.ifBlank{"File upload failed (${response.code})."})}
   }
   path
+ }
+
+ suspend fun createSignedDownloadUrl(bucket:String,path:String,expiresInSeconds:Int=300,s:NativeSession):String{
+  require(expiresInSeconds in 60..86400) { "Signed URL expiry must be between 60 seconds and 24 hours." }
+  val encodedPath=path.split("/").joinToString("/") { android.net.Uri.encode(it) }
+  val result=request("POST","/storage/v1/object/sign/"+bucket+"/"+encodedPath,
+   JSONObject().put("expiresIn",expiresInSeconds),s.accessToken)
+  val signed=result.optString("signedURL").ifBlank { throw IOException("Storage did not return a download link.") }
+  if(signed.startsWith("http://")||signed.startsWith("https://")) signed else base+"/storage/v1"+(if(signed.startsWith("/")) signed else "/"+signed)
+ }
+
+ suspend fun registerMediaFile(organizationId:String,bucket:String,path:String,originalName:String,mimeType:String,sizeBytes:Long,entityType:String?,entityId:String?,s:NativeSession):JSONObject{
+  val row=JSONObject().put("organization_id",organizationId).put("bucket_id",bucket)
+   .put("object_path",path).put("original_name",originalName).put("mime_type",mimeType)
+   .put("size_bytes",sizeBytes).put("entity_type",entityType?.takeIf{it.isNotBlank()}?:JSONObject.NULL)
+   .put("entity_id",entityId?.takeIf{it.isNotBlank()}?:JSONObject.NULL).put("uploaded_by",s.userId)
+  val inserted=insertRecord("media_files",row,s)
+  if(inserted.length()==0)throw IOException("File uploaded, but its file record was not saved. Contact an administrator before retrying.")
+  inserted.getJSONObject(0)
  }
 
  suspend fun insertRecord(table:String,payload:JSONObject,s:NativeSession):JSONArray{
