@@ -86,9 +86,9 @@ fun ChatScreen(api: NativeBizFoxApi, session: NativeSession, role: String, modif
                     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) { val ix = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (ix >= 0) fileName = cursor.getString(ix) ?: fileName }
                     }
-                    val org = api.organizationId(session)
+                    val conversation = selected ?: throw IllegalStateException("Open a conversation before attaching a file.")
                     val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(90).ifBlank { "attachment" }
-                    val path = org + "/" + session.userId + "/" + System.currentTimeMillis() + "_" + safeName
+                    val path = conversation.getString("id") + "/" + session.userId + "/" + System.currentTimeMillis() + "_" + safeName
                     api.uploadFile("bizfox-chat-files", path, bytes, mime, session)
                     attachmentPath = path; attachmentName = fileName; attachmentType = mime; attachmentSize = bytes.size.toLong()
                     error = ""
