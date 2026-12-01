@@ -126,6 +126,43 @@ class NativeBizFoxApi(context:Context){
   return (0 until result.length()).map{result.getJSONObject(it)}
  }
 
+ suspend fun loadChatConversations(s:NativeSession):List<JSONObject>{
+  val org=organizationId(s)
+  val data=array("/rest/v1/chat_conversations?select=*&organization_id=eq.$org&status=eq.open&order=last_message_at.desc&limit=100",s.accessToken)
+  return (0 until data.length()).map{data.getJSONObject(it)}
+ }
+
+ suspend fun loadChatMessages(conversationId:String,s:NativeSession):List<JSONObject>{
+  val data=array("/rest/v1/chat_messages?select=*&conversation_id=eq.$conversationId&order=created_at.asc&limit=300",s.accessToken)
+  val messages=(0 until data.length()).map{data.getJSONObject(it)}
+  for(message in messages){
+   if(message.optString("sender_id")!=s.userId&&message.isNull("read_at")){
+    try{updateRecord("chat_messages",message.getString("id"),JSONObject().put("read_at",java.time.Instant.now().toString()),s)}catch(_:Exception){}
+   }
+  }
+  return messages
+ }
+
+ suspend fun sendChatMessage(conversationId:String,body:String,s:NativeSession):JSONObject{
+  require(body.isNotBlank()&&body.length<=10000){"Enter a message up to 10,000 characters."}
+  val payload=JSONObject().put("conversation_id",conversationId).put("organization_id",organizationId(s))
+   .put("sender_id",s.userId).put("body",body.trim())
+  val inserted=insertRecord("chat_messages",payload,s)
+  if(inserted.length()==0)throw IOException("Message was not returned by the server.")
+  return inserted.getJSONObject(0)
+ }
+
+ suspend fun createChatConversation(type:String,customerId:String?,employeeUserId:String?,subject:String,s:NativeSession):JSONObject{
+  require(type in setOf("admin_employee","admin_customer","employee_customer")){"Unsupported conversation type."}
+  val payload=JSONObject().put("organization_id",organizationId(s)).put("conversation_type",type)
+   .put("created_by",s.userId).put("subject",subject.trim().ifBlank{"General conversation"})
+  if(!customerId.isNullOrBlank())payload.put("customer_id",customerId)
+  if(!employeeUserId.isNullOrBlank())payload.put("employee_user_id",employeeUserId)
+  val inserted=insertRecord("chat_conversations",payload,s)
+  if(inserted.length()==0)throw IOException("Conversation could not be created.")
+  return inserted.getJSONObject(0)
+ }
+
  suspend fun invokeFunction(name:String,payload:JSONObject,s:NativeSession):JSONObject{
   return request("POST","/functions/v1/$name",payload,s.accessToken)
  }
