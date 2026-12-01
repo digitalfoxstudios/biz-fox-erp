@@ -299,14 +299,14 @@ class MainActivity:ComponentActivity(){
    }
   ){
   Column(Modifier.fillMaxSize().background(Canvas)){
-   Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-    IconButton(onClick={scope.launch{drawerState.open()}}){Icon(Icons.Default.Menu,contentDescription="Open navigation menu",tint=Navy)}
+   Row(Modifier.fillMaxWidth().background(Navy).padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+    IconButton(onClick={scope.launch{drawerState.open()}}){Icon(Icons.Default.Menu,contentDescription="Open navigation menu",tint=Color.White)}
     Column(Modifier.weight(1f)){
-     Text("BIZ FOX ERP",color=Orange,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
-     Text(page,color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text("BIZ FOX ERP",color=Color(0xFFFFB15C),fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,style=MaterialTheme.typography.labelLarge)
+     Text(page,color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
     }
-    IconButton(onClick={load()}){Icon(Icons.Default.Refresh,contentDescription="Refresh")}
-    IconButton(onClick={api.clearSession();session=null;role=""}){Icon(Icons.Default.AccountCircle,contentDescription="Sign out")}
+    IconButton(onClick={load()}){Icon(Icons.Default.Refresh,contentDescription="Refresh",tint=Color.White)}
+    IconButton(onClick={api.clearSession();session=null;role=""}){Icon(Icons.Default.AccountCircle,contentDescription="Sign out",tint=Color.White)}
    }
    if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
