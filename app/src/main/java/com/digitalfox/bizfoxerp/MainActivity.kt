@@ -752,8 +752,9 @@ class MainActivity:ComponentActivity(){
        if(photo!=null){
         val org=api.organizationId(s)
         val path=org+"/task-reports/"+reportId+"/"+s.userId+"/"+System.currentTimeMillis()+".jpg"
+        require(photo.size<=15*1024*1024) { "Report photo must be 15 MB or smaller." }
         api.uploadImage("task-reports",path,photo,s)
-        api.updateRecord("task_reports",reportId,JSONObject().put("photo_paths",JSONArray().put(path)),s)
+        api.registerMediaFile(org,"task-reports",path,"work-report.jpg","image/jpeg",photo.size.toLong(),"task_report",reportId,s)
        }
        api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
        notice=if(reportCompleted)"Task completion report submitted." else "Work report submitted."
