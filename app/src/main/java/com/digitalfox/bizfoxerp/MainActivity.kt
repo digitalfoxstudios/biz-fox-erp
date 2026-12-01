@@ -58,6 +58,9 @@ class MainActivity:ComponentActivity(){
  var description by remember{mutableStateOf("")}
  var reportTask by remember{mutableStateOf<JSONObject?>(null)}
  var reportText by remember{mutableStateOf("")}
+ var assignTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
+ var assignSelected by remember{mutableStateOf("")}
  val scope= rememberCoroutineScope()
 
  fun load(target:String=page){
@@ -191,6 +194,15 @@ class MainActivity:ComponentActivity(){
          if(page=="My Tasks"||page=="Tasks & Work"){
           TextButton(onClick={reportTask=row;reportText=""}){Text("Submit work report")}
          }
+         if(page=="Complaints"&&role=="admin"){
+          TextButton(onClick={
+           val s=session?:return@TextButton
+           scope.launch{try{employeeRows=api.loadWorkspace(s,"Employees","admin");assignTarget=row;assignSelected=""}catch(e:Exception){error=e.message?: "Could not load employees"}}
+          }){Text("Assign complaint")}
+         }
+         if(page=="Complaints"&&role=="staff"){
+          TextButton(onClick={reportTask=row;reportText=""}){Text("Update complaint")}
+         }
         }
        }
       }
@@ -204,6 +216,38 @@ class MainActivity:ComponentActivity(){
     }
    }
   }
+ }
+ if(assignTarget!=null){
+  AlertDialog(
+   onDismissRequest={assignTarget=null},
+   title={Text("Assign complaint to employee")},
+   text={
+    Column(Modifier.heightIn(max=360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
+     if(employeeRows.isEmpty())Text("No employees found.")
+     employeeRows.forEach{employee->
+      val id=employee.optString("user_id")
+      Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+       RadioButton(selected=assignSelected==id,onClick={assignSelected=id},enabled=id.isNotBlank())
+       Column{Text(employee.optString("full_name"),fontWeight=FontWeight.SemiBold);Text(employee.optString("employee_code"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+      }
+     }
+    }
+   },
+   confirmButton={TextButton(onClick={
+    val s=session?:return@TextButton
+    val target=assignTarget?:return@TextButton
+    if(assignSelected.isBlank()){error="Select an employee with an active login.";return@TextButton}
+    loading=true
+    scope.launch{
+     try{
+      api.updateRecord("grievances",target.getString("id"),JSONObject().put("assigned_to",assignSelected).put("status","assigned"),s)
+      assignTarget=null;notice="Complaint assigned.";load(page)
+     }catch(e:Exception){error=e.message?: "Assignment failed"}
+     loading=false
+    }
+   }){Text("Assign")}},
+   dismissButton={TextButton(onClick={assignTarget=null}){Text("Cancel")}}
+  )
  }
  if(reportTask!=null){
   AlertDialog(onDismissRequest={reportTask=null},title={Text("Submit work report")},text={
