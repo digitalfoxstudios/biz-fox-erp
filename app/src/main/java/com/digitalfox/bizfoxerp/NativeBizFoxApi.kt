@@ -98,6 +98,7 @@ class NativeBizFoxApi(context:Context){
    "Quotations"->"/rest/v1/quotations?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Invoices"->"/rest/v1/invoices?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "My Reports"->"/rest/v1/task_reports?select=*&organization_id=eq.$org&submitted_by=eq.${s.userId}&order=created_at.desc&limit=100"
+   "Documents"->"/rest/v1/media_files?select=id,bucket_id,object_path,original_name,mime_type,size_bytes,created_at,uploaded_by&organization_id=eq.$org&bucket_id=eq.office-documents&order=created_at.desc&limit=200"
    "Dashboard"->{
     val combined=JSONArray()
     suspend fun add(kind:String,url:String){

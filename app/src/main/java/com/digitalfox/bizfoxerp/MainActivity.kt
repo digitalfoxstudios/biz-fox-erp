@@ -1,6 +1,8 @@
 package com.digitalfox.bizfoxerp
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.OpenableColumns
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
 import android.graphics.Paint
@@ -105,6 +107,7 @@ class MainActivity:ComponentActivity(){
  var reportCompleted by remember{mutableStateOf(false)}
  var reportPhoto by remember{mutableStateOf<ByteArray?>(null)}
  val context=LocalContext.current
+ val scope= rememberCoroutineScope()
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
   val pending=pendingPdf
   if(uri!=null&&pending!=null){
@@ -119,10 +122,25 @@ class MainActivity:ComponentActivity(){
  val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap:Bitmap?->
   if(bitmap!=null){val stream=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,88,stream);reportPhoto=stream.toByteArray();error=""}
  }
+ val documentPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri:Uri?->
+  if(uri!=null){val s=session;if(s!=null){loading=true;error="";notice="";scope.launch{
+   try{
+    val bytes=context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Could not read selected file.")
+    if(bytes.isEmpty())throw IllegalStateException("The selected file is empty.")
+    val mime=context.contentResolver.getType(uri)?:"application/octet-stream"
+    var fileName=uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?:"document"
+    context.contentResolver.query(uri,null,null,null,null)?.use{cursor->if(cursor.moveToFirst()){val ix=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(ix>=0)fileName=cursor.getString(ix)?:fileName}}
+    val org=api.organizationId(s);val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"document"}
+    val path=org+"/"+s.userId+"/"+System.currentTimeMillis()+"_"+safeName
+    api.uploadFile("office-documents",path,bytes,mime,s)
+    api.registerMediaFile(org,"office-documents",path,fileName,mime,bytes.size.toLong(),"office_document",null,s)
+    notice="Document uploaded successfully.";rows=api.loadWorkspace(s,"Documents",role)
+   }catch(e:Exception){error=e.message?:"Document upload failed."};loading=false
+  }}}
+ }
  var assignTarget by remember{mutableStateOf<JSONObject?>(null)}
  var employeeRows by remember{mutableStateOf(listOf<JSONObject>())}
  var assignSelected by remember{mutableStateOf("")}
- val scope= rememberCoroutineScope()
  val drawerState= rememberDrawerState(DrawerValue.Closed)
 
  fun load(target:String=page){
@@ -189,8 +207,8 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents")
    else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile")
   }
   ModalNavigationDrawer(
@@ -221,6 +239,7 @@ class MainActivity:ComponentActivity(){
        "Quotations"->Icons.Default.RequestQuote
        "Invoices"->Icons.Default.ReceiptLong
        "Reports","My Reports"->Icons.Default.Analytics
+       "Documents"->Icons.Default.FolderOpen
        else->Icons.Default.Folder
       }
       NavigationDrawerItem(
@@ -431,8 +450,8 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
-       val heading=row.optString("invoice_number").ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("customer_name").ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
-       val sub=if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
+       val heading=row.optString("original_name").ifBlank{row.optString("invoice_number")}.ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("customer_name").ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
+       val sub=if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
@@ -446,7 +465,8 @@ class MainActivity:ComponentActivity(){
           val resolution=row.optString("resolution_notes").ifBlank{row.optString("completion_report")}
           if(resolution.isNotBlank())Text("Resolution: $resolution",color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=6.dp))
          }
-         if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
+         if(page=="Documents")TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl(row.optString("bucket_id"),row.optString("object_path"),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}catch(e:Exception){error=e.message?:"Could not open document."}}}){Icon(Icons.Default.Download,null);Text("Open / download")}
+          if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
           Text("Paid ₹%.2f · Balance ₹%.2f".format(paid,balance),color=Color.Gray,modifier=Modifier.padding(top=5.dp))
@@ -472,7 +492,8 @@ class MainActivity:ComponentActivity(){
       }
      }
     }
-    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Quotations","Invoices"))||(role=="customer"&&page=="My Complaints")){
+    if(page=="Documents"&&role in listOf("admin","staff")){Button(onClick={documentPicker.launch(arrayOf("image/*","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain"))},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),enabled=!loading){Icon(Icons.Default.CloudUpload,null);Spacer(Modifier.width(8.dp));Text("Upload image or document")}}
+     if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Quotations","Invoices"))||(role=="customer"&&page=="My Complaints")){
      Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";"Quotations"->"quotation";"Invoices"->"invoice";else->"complaint"};if(page=="Quotations"||page=="Invoices"){selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers",role)}catch(e:Exception){error=e.message?: "Could not load customers"}}};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";"Quotations"->"Create quotation";"Invoices"->"Create invoice";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
