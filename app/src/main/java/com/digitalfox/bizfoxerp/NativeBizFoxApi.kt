@@ -73,6 +73,12 @@ class NativeBizFoxApi(context:Context){
   throw IOException("No company workspace is linked to this account.")
  }
 
+ suspend fun employeeId(s:NativeSession):String{
+  val rows=array("/rest/v1/employees?select=id&user_id=eq.${s.userId}&employment_status=eq.active&limit=1",s.accessToken)
+  if(rows.length()==0)throw IOException("No active employee profile is linked to this login.")
+  return rows.getJSONObject(0).getString("id")
+ }
+
  suspend fun customerId(s:NativeSession):String?{
   val rows=array("/rest/v1/customers?select=id&user_id=eq.${s.userId}&status=eq.active&limit=1",s.accessToken)
   return if(rows.length()>0)rows.getJSONObject(0).optString("id").takeIf{it.isNotBlank()} else null
