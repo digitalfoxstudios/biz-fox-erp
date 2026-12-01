@@ -1,5 +1,11 @@
 package com.digitalfox.bizfoxerp
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
@@ -29,6 +36,11 @@ private val ChatOrange = Color(0xFFE77B18)
 @Composable
 fun ChatScreen(api: NativeBizFoxApi, session: NativeSession, role: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var attachmentPath by remember { mutableStateOf<String?>(null) }
+    var attachmentName by remember { mutableStateOf<String?>(null) }
+    var attachmentType by remember { mutableStateOf<String?>(null) }
+    var attachmentSize by remember { mutableStateOf<Long?>(null) }
     var conversations by remember { mutableStateOf(listOf<JSONObject>()) }
     var messages by remember { mutableStateOf(listOf<JSONObject>()) }
     var selected by remember { mutableStateOf<JSONObject?>(null) }
@@ -55,6 +67,35 @@ fun ChatScreen(api: NativeBizFoxApi, session: NativeSession, role: String, modif
         try { messages = api.loadChatMessages(conversation.getString("id"), session); error = "" }
         catch (e: Exception) { error = e.message ?: "Could not load messages." }
         loading = false
+        while (true) {
+            delay(8000)
+            try { messages = api.loadChatMessages(conversation.getString("id"), session) } catch (_: Exception) { }
+        }
+    }
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                loading = true
+                try {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Could not read attachment.")
+                    if (bytes.isEmpty() || bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Attachment must be between 1 byte and 10 MB.")
+                    val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                    val allowed = setOf("image/jpeg","image/png","image/webp","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain")
+                    if (mime !in allowed) throw IllegalStateException("This file type is not supported.")
+                    var fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "attachment"
+                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) { val ix = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (ix >= 0) fileName = cursor.getString(ix) ?: fileName }
+                    }
+                    val org = api.organizationId(session)
+                    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(90).ifBlank { "attachment" }
+                    val path = org + "/" + session.userId + "/" + System.currentTimeMillis() + "_" + safeName
+                    api.uploadFile("bizfox-chat-files", path, bytes, mime, session)
+                    attachmentPath = path; attachmentName = fileName; attachmentType = mime; attachmentSize = bytes.size.toLong()
+                    error = ""
+                } catch (e: Exception) { error = e.message ?: "Attachment upload failed." }
+                loading = false
+            }
+        }
     }
 
     Column(modifier.fillMaxWidth().height(590.dp).background(Color(0xFFF4F6FA))) {
@@ -118,23 +159,41 @@ fun ChatScreen(api: NativeBizFoxApi, session: NativeSession, role: String, modif
                     val mine = message.optString("sender_id") == session.userId
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                         Column(Modifier.widthIn(max = 290.dp).background(if (mine) Color(0xFFFFEAD5) else Color.White, RoundedCornerShape(15.dp)).padding(11.dp)) {
-                            Text(message.optString("body"), color = ChatNavy)
+                            if (message.optString("body").isNotBlank()) Text(message.optString("body"), color = ChatNavy)
+                            if (message.optString("attachment_path").isNotBlank()) {
+                                Text("Attachment: " + message.optString("attachment_name").ifBlank { "file" }, color = ChatNavy, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable {
+                                        scope.launch {
+                                            try {
+                                                val url = api.createSignedDownloadUrl("bizfox-chat-files", message.getString("attachment_path"), 300, session)
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            } catch (e: Exception) { error = e.message ?: "Could not open attachment." }
+                                        }
+                                    }.padding(vertical = 5.dp))
+                            }
                             Text(formatChatTime(message.optString("created_at")), color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.End))
                         }
                     }
                 }
             }
+            if (attachmentName != null) Text("Attachment ready: " + attachmentName, color = ChatNavy, modifier = Modifier.background(Color.White).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
             Row(Modifier.fillMaxWidth().background(Color.White).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = !loading, onClick = { attachmentPicker.launch(arrayOf("image/*","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain")) }) { Icon(Icons.Default.Add, contentDescription = "Attach file", tint = ChatNavy) }
                 OutlinedTextField(draft, { draft = it }, modifier = Modifier.weight(1f), placeholder = { Text("Write a message…") }, maxLines = 4)
-                IconButton(enabled = draft.isNotBlank() && !loading, onClick = {
+                IconButton(enabled = (draft.isNotBlank() || attachmentPath != null) && !loading, onClick = {
                     val text = draft.trim()
                     val current = selected ?: return@IconButton
-                    if (text.isBlank()) return@IconButton
+                    val path = attachmentPath
+                    val fileName = attachmentName
+                    val mime = attachmentType
+                    val size = attachmentSize
+                    if (text.isBlank() && path == null) return@IconButton
                     draft = ""
                     loading = true
                     scope.launch {
                         try {
-                            api.sendChatMessage(current.getString("id"), text, session)
+                            api.sendChatMessage(current.getString("id"), text, session, path, fileName, mime, size)
+                            attachmentPath = null; attachmentName = null; attachmentType = null; attachmentSize = null
                             messages = api.loadChatMessages(current.getString("id"), session)
                             error = ""
                         } catch (e: Exception) { draft = text; error = e.message ?: "Message could not be sent." }
