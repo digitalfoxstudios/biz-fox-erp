@@ -146,6 +146,7 @@ class MainActivity:ComponentActivity(){
  val drawerState= rememberDrawerState(DrawerValue.Closed)
 
  fun load(target:String=page){
+  if(target=="Chat"){loading=false;return}
   val s=session?:return
   loading=true
   scope.launch{
@@ -228,9 +229,9 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents")
-   else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents","Chat")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Chat")
+   else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
    drawerState=drawerState,
@@ -261,6 +262,7 @@ class MainActivity:ComponentActivity(){
        "Invoices"->Icons.Default.ReceiptLong
        "Reports","My Reports"->Icons.Default.Analytics
        "Documents"->Icons.Default.FolderOpen
+       "Chat"->Icons.Default.Chat
        else->Icons.Default.Folder
       }
       NavigationDrawerItem(
@@ -435,7 +437,9 @@ class MainActivity:ComponentActivity(){
     }
    }else{
     LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-     if(page=="Dashboard"&&role=="admin"){
+     if(page=="Chat"){
+      item{ChatScreen(api,session?:return@item,role,Modifier.fillMaxWidth().height(590.dp))}
+     }else if(page=="Dashboard"&&role=="admin"){
       val taskRows=rows.filter{it.optString("_kind")=="task"}
       val complaintRows=rows.filter{it.optString("_kind")=="complaint"}
       val employeeCount=rows.count{it.optString("_kind")=="employee"}
