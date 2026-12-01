@@ -125,7 +125,7 @@ class NativeBizFoxApi(context:Context){
   client.newCall(req).execute().use{response->
    val text=response.body?.string().orEmpty()
    if(!response.isSuccessful){
-    val message=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("msg")}}catch(_:Exception){""}
+    val message=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("msg").ifBlank{JSONObject(text).optString("error")}}}catch(_:Exception){""}
     throw IOException(message.ifBlank{"Server request failed (${response.code})."})
    }
    if(text.isBlank())JSONObject()
