@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 data class NativeSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String)
@@ -93,7 +94,7 @@ class NativeBizFoxApi(context:Context){
    "My Complaints"->"/rest/v1/grievances?select=*&organization_id=eq.$org&customer_id=eq.${customerId(s)?: "00000000-0000-0000-0000-000000000000"}&order=created_at.desc&limit=100"
    "Employees"->"/rest/v1/employees?select=id,employee_code,full_name,designation,employment_status,user_id&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Customers"->"/rest/v1/customers?select=id,customer_code,customer_name,phone,status,billing_address,shipping_address&organization_id=eq.$org&order=created_at.desc&limit=100"
-   "Attendance"->"/rest/v1/attendance_records?select=*&organization_id=eq.$org&order=attendance_date.desc&limit=100"
+   "Attendance"->"/rest/v1/attendance_records?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=attendance_date.desc&limit=100"
    "Quotations"->"/rest/v1/quotations?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Invoices"->"/rest/v1/invoices?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "My Reports"->"/rest/v1/task_reports?select=*&organization_id=eq.$org&submitted_by=eq.${s.userId}&order=created_at.desc&limit=100"
