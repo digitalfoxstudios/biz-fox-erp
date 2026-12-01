@@ -115,6 +115,22 @@ class NativeBizFoxApi(context:Context){
   return employee
  }
 
+ suspend fun createCustomer(customerName:String,phone:String,billing:String,shipping:String,username:String,password:String,s:NativeSession):JSONObject{
+  val org=organizationId(s)
+  val payload=JSONObject().put("organization_id",org).put("customer_code","CUS-"+System.currentTimeMillis())
+   .put("customer_name",customerName.trim()).put("phone",phone.trim().ifBlank{JSONObject.NULL})
+   .put("billing_address",billing.trim().ifBlank{JSONObject.NULL}).put("shipping_address",shipping.trim().ifBlank{JSONObject.NULL})
+   .put("status","active").put("created_by",s.userId)
+  val inserted=insertRecord("customers",payload,s)
+  if(inserted.length()==0)throw IOException("Customer record was not returned by the database.")
+  val customer=inserted.getJSONObject(0)
+  if(username.isNotBlank()||password.isNotBlank()){
+   if(username.isBlank()||password.isBlank())throw IOException("Enter both a customer username and password, or leave both blank.")
+   invokeFunction("admin-create-customer",JSONObject().put("organization_id",org).put("customer_id",customer.getString("id")).put("username",username).put("password",password),s)
+  }
+  return customer
+ }
+
  suspend fun uploadImage(bucket:String,path:String,bytes:ByteArray,s:NativeSession):String=withContext(Dispatchers.IO){
   val req=Request.Builder().url(base+"/storage/v1/object/"+bucket+"/"+path)
    .addHeader("apikey",key).addHeader("Authorization","Bearer "+s.accessToken)
