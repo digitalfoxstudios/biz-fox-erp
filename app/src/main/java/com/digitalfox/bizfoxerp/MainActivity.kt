@@ -198,6 +198,7 @@ class MainActivity:ComponentActivity(){
    gesturesEnabled=true,
    drawerContent={
     ModalDrawerSheet(drawerContainerColor=Color(0xFFF9FAFC),drawerShape=RoundedCornerShape(topEnd=24.dp,bottomEnd=24.dp)){
+     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())){
      Column(Modifier.fillMaxWidth().background(Navy).padding(horizontal=20.dp,vertical=24.dp)){
       Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(66.dp))
       Spacer(Modifier.height(14.dp))
@@ -238,7 +239,7 @@ class MainActivity:ComponentActivity(){
        )
       )
      }
-     Spacer(Modifier.weight(1f))
+     Spacer(Modifier.height(12.dp))
      Divider(Modifier.padding(horizontal=18.dp),color=Color(0xFFE5E9EF))
      NavigationDrawerItem(
       icon={Icon(Icons.Default.Settings,contentDescription=null)},
@@ -254,6 +255,7 @@ class MainActivity:ComponentActivity(){
      )
      Spacer(Modifier.height(14.dp))
      Text("Biz FOX ERP  ·  v2.0.0",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+     }
     }
    }
   ){
