@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.json.JSONArray
 
 private val Navy=Color(0xFF17253B)
 private val Orange=Color(0xFFE77B18)
@@ -339,7 +340,7 @@ class MainActivity:ComponentActivity(){
         val org=api.organizationId(s)
         val path=org+"/task-reports/"+reportId+"/"+s.userId+"/"+System.currentTimeMillis()+".jpg"
         api.uploadImage("task-reports",path,photo,s)
-        api.updateRecord("task_reports",reportId,JSONObject().put("photo_paths",org.json.JSONArray().put(path)),s)
+        api.updateRecord("task_reports",reportId,JSONObject().put("photo_paths",JSONArray().put(path)),s)
        }
        if(reportCompleted)api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","completed"),s)
        else api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
