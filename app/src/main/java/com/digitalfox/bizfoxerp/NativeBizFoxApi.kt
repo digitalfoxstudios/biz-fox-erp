@@ -115,6 +115,18 @@ class NativeBizFoxApi(context:Context){
   return employee
  }
 
+ suspend fun uploadImage(bucket:String,path:String,bytes:ByteArray,s:NativeSession):String=withContext(Dispatchers.IO){
+  val req=Request.Builder().url(base+"/storage/v1/object/"+bucket+"/"+path)
+   .addHeader("apikey",key).addHeader("Authorization","Bearer "+s.accessToken)
+   .addHeader("Content-Type","image/jpeg").addHeader("x-upsert","false")
+   .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+  client.newCall(req).execute().use{response->
+   val text=response.body?.string().orEmpty()
+   if(!response.isSuccessful){val msg=try{JSONObject(text).optString("message").ifBlank{JSONObject(text).optString("error")}}catch(_:Exception){""};throw IOException(msg.ifBlank{"Image upload failed (${response.code})."})}
+  }
+  path
+ }
+
  suspend fun insertRecord(table:String,payload:JSONObject,s:NativeSession):JSONArray{
   return requestArray("POST","/rest/v1/$table",payload,s.accessToken)
  }
