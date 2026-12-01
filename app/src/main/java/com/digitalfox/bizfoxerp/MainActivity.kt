@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.ModalNavigationDrawer
@@ -189,7 +191,7 @@ class MainActivity:ComponentActivity(){
  if(showSplash){
   Box(Modifier.fillMaxSize().background(Navy),contentAlignment=Alignment.Center){
    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP",modifier=Modifier.size(142.dp))
+    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP",modifier=Modifier.size(142.dp).clip(CircleShape))
     Spacer(Modifier.height(22.dp))
     Text("BIZ FOX",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=3.sp,style=MaterialTheme.typography.headlineMedium)
     Text("ERP",color=Orange,fontWeight=FontWeight.Bold,letterSpacing=5.sp,style=MaterialTheme.typography.titleLarge)
@@ -202,7 +204,7 @@ class MainActivity:ComponentActivity(){
  }else if(session==null){
   Box(Modifier.fillMaxSize().background(Navy).padding(14.dp),contentAlignment=Alignment.Center){
    Column(Modifier.fillMaxWidth().widthIn(max=480.dp).background(Color.White,RoundedCornerShape(28.dp)).padding(horizontal=22.dp,vertical=24.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally){
-    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(86.dp))
+    Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(86.dp).clip(CircleShape))
     Spacer(Modifier.height(10.dp))
     Text("BIZ FOX ERP",color=Navy,fontWeight=FontWeight.ExtraBold,letterSpacing=1.8.sp,style=MaterialTheme.typography.headlineSmall)
     Text("Your business. One connected workspace.",color=Color(0xFF738096),style=MaterialTheme.typography.bodySmall)
@@ -258,7 +260,7 @@ class MainActivity:ComponentActivity(){
     ModalDrawerSheet(drawerContainerColor=Color(0xFFF9FAFC),drawerShape=RoundedCornerShape(topEnd=24.dp,bottomEnd=24.dp)){
      Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())){
      Column(Modifier.fillMaxWidth().background(Navy).padding(horizontal=20.dp,vertical=24.dp)){
-      Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(66.dp))
+      Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(66.dp).clip(CircleShape))
       Spacer(Modifier.height(14.dp))
       Text("BIZ FOX",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp,style=MaterialTheme.typography.titleLarge)
       Text("ENTERPRISE RESOURCE PLANNING",color=Color(0xFFD7DFEA),style=MaterialTheme.typography.labelSmall,letterSpacing=1.sp)
