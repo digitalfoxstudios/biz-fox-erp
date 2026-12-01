@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
@@ -128,6 +129,11 @@ class MainActivity:ComponentActivity(){
  var reportIsComplaint by remember{mutableStateOf(false)}
  var reportCompleted by remember{mutableStateOf(false)}
  var reportPhoto by remember{mutableStateOf<ByteArray?>(null)}
+ var profileFullName by remember{mutableStateOf("")}
+ var profilePhone by remember{mutableStateOf("")}
+ var profileAvatarPath by remember{mutableStateOf("")}
+ var profileAvatarUrl by remember{mutableStateOf("")}
+ var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
  val context=LocalContext.current
  val scope= rememberCoroutineScope()
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
@@ -143,6 +149,30 @@ class MainActivity:ComponentActivity(){
  }
  val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap:Bitmap?->
   if(bitmap!=null){val stream=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,88,stream);reportPhoto=stream.toByteArray();error=""}
+ }
+ val avatarPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->
+  if(uri!=null){
+   try{
+    val bytes=context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Could not read selected photo.")
+    if(bytes.size>5*1024*1024)throw IllegalStateException("Profile photo must be 5 MB or smaller.")
+    val mime=context.contentResolver.getType(uri)?: "image/jpeg"
+    if(mime !in listOf("image/jpeg","image/png","image/webp"))throw IllegalStateException("Choose a JPG, PNG or WEBP image.")
+    profilePhotoBytes=bytes
+    val s=session?:throw IllegalStateException("Please sign in again.")
+    loading=true;error="";notice=""
+    scope.launch{
+     try{
+      val path=s.userId+"/"+System.currentTimeMillis()+"_profile."+when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+      api.uploadFile("profile-photos",path,bytes,mime,s)
+      api.updateMyProfile(profileFullName,profilePhone,path,s)
+      profileAvatarPath=path
+      profileAvatarUrl=api.createSignedDownloadUrl("profile-photos",path,3600,s)
+      notice="Profile photo updated."
+     }catch(e:Exception){error=e.message?: "Profile photo upload failed."}
+     loading=false
+    }
+   }catch(e:Exception){error=e.message?: "Could not select profile photo."}
+  }
  }
  val documentPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri:Uri?->
   if(uri!=null){val s=session;if(s!=null){loading=true;error="";notice="";scope.launch{
@@ -167,6 +197,7 @@ class MainActivity:ComponentActivity(){
 
  fun load(target:String=page){
   if(target=="Chat"){loading=false;return}
+  if(target=="Profile"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else "";error=""}catch(e:Exception){error=e.message?: "Could not load profile."};loading=false};return}
   val s=session?:return
   loading=true
   scope.launch{
@@ -249,8 +280,8 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents","Chat")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Chat")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
@@ -283,6 +314,7 @@ class MainActivity:ComponentActivity(){
        "Reports","My Reports"->Icons.Default.Analytics
        "Documents"->Icons.Default.FolderOpen
        "Chat"->Icons.Default.Chat
+       "Profile"->Icons.Default.AccountCircle
        else->Icons.Default.Folder
       }
       NavigationDrawerItem(
@@ -492,6 +524,31 @@ class MainActivity:ComponentActivity(){
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My tasks",Icons.Default.Assignment,Modifier.weight(1f)){page="My Tasks";load("My Tasks")};DashboardAction("Attendance",Icons.Default.EventAvailable,Modifier.weight(1f)){page="Attendance";load("Attendance")}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My reports",Icons.Default.Analytics,Modifier.weight(1f)){page="My Reports";load("My Reports")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
+     }else if(page=="Profile"){
+      item{
+       Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
+        Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally){
+         Box(Modifier.size(116.dp).background(Color(0xFFFFEAD5),CircleShape),contentAlignment=Alignment.Center){
+          if(profileAvatarUrl.isNotBlank())AsyncImage(model=profileAvatarUrl,contentDescription="Profile picture",modifier=Modifier.fillMaxSize().clip(CircleShape))
+          else Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(88.dp))
+         }
+         Spacer(Modifier.height(10.dp))
+         OutlinedButton(onClick={avatarPicker.launch("image/*")},enabled=!loading){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(6.dp));Text("Upload profile picture")}
+         Text("JPG, PNG or WEBP · Maximum 5 MB",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+         Spacer(Modifier.height(18.dp))
+         OutlinedTextField(profileFullName,{profileFullName=it},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Spacer(Modifier.height(10.dp))
+         OutlinedTextField(profilePhone,{profilePhone=it},label={Text("Phone number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Spacer(Modifier.height(10.dp))
+         OutlinedTextField(session?.email.orEmpty(),{},label={Text("Login email")},readOnly=true,singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(role.replaceFirstChar{it.uppercase()}, {},label={Text("Account role")},readOnly=true,singleLine=true,modifier=Modifier.fillMaxWidth())
+         Spacer(Modifier.height(14.dp))
+         Button(onClick={val s=session?:return@Button;loading=true;error="";notice="";scope.launch{try{api.updateMyProfile(profileFullName,profilePhone,null,s);name=profileFullName.trim();notice="Profile saved successfully."}catch(e:Exception){error=e.message?: "Could not save profile."};loading=false}},enabled=!loading&&profileFullName.trim().length>=2,modifier=Modifier.fillMaxWidth()){
+          if(loading)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else Text("Save profile")
+         }
+        }
+       }
+      }
      }else if(page=="Dashboard"){
       val complaintRows=rows.filter{it.optString("_kind")=="complaint"}
       val invoiceRows=rows.filter{it.optString("_kind")=="invoice"}
