@@ -348,7 +348,7 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      Spacer(Modifier.height(14.dp))
-     Text("Biz FOX ERP  ·  v2.0.5",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+     Text("Biz FOX ERP  ·  v2.0.6",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
      }
     }
    }
