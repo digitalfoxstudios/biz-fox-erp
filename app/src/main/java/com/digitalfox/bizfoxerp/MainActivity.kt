@@ -53,6 +53,10 @@ class MainActivity:ComponentActivity(){
  var adminUsername by remember{mutableStateOf("")}
  var adminPassword by remember{mutableStateOf("")}
  var confirmPassword by remember{mutableStateOf("")}
+ var employeeName by remember{mutableStateOf("")}
+ var employeeDesignation by remember{mutableStateOf("")}
+ var employeeUsername by remember{mutableStateOf("")}
+ var employeePassword by remember{mutableStateOf("")}
  var createMode by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
  var description by remember{mutableStateOf("")}
@@ -150,19 +154,34 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(if(createMode=="task")"Create task" else "New complaint",color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
-     OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
-     OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
+     if(createMode=="employee"){
+      OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Text("Employee ID is generated automatically.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+      Divider()
+      Text("Staff app login (optional)",fontWeight=FontWeight.SemiBold,color=Navy)
+      OutlinedTextField(employeeUsername,{employeeUsername=it.lowercase()},label={Text("Staff username")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(employeePassword,{employeePassword=it},label={Text("Set password (minimum 10 characters)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     }else{
+      OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
+     }
      Spacer(Modifier.height(12.dp))
      Button(onClick={
-      if(title.isBlank()||description.isBlank()){error="Enter a title and description.";return@Button}
+      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
+      if(createMode!="employee"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
       scope.launch{
        try{
         val org=api.organizationId(s)
-        if(createMode=="task"){
+        if(createMode=="employee"){
+         val employee=api.createEmployee(employeeName,employeeDesignation,employeeUsername,employeePassword,s)
+         notice="Employee ${employee.optString("employee_code")} created successfully."
+         employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
+        }else if(createMode=="task"){
          val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("created_by",s.userId)
          api.insertRecord("tasks",payload,s)
         }else{
@@ -170,7 +189,7 @@ class MainActivity:ComponentActivity(){
          if(role=="customer"){val cid=api.customerId(s)?:throw IllegalStateException("Customer profile is not linked.");payload.put("customer_id",cid)}
          api.insertRecord("grievances",payload,s)
         }
-        title="";description="";createMode="";notice="Saved successfully.";load(page)
+        title="";description="";createMode="";if(notice.isBlank())notice="Saved successfully.";load(page)
        }catch(e:Exception){error=e.message?: "Could not save record"}
        loading=false
       }
@@ -209,8 +228,8 @@ class MainActivity:ComponentActivity(){
       }
      }
     }
-    if((role=="admin"&&page in listOf("Tasks & Work","Complaints"))||(role=="customer"&&page=="My Complaints")){
-     Button(onClick={createMode=if(page=="Tasks & Work")"task" else "complaint";title="";description="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(if(page=="Tasks & Work")"Create task" else "New complaint")}
+    if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees"))||(role=="customer"&&page=="My Complaints")){
+     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";else->"complaint"};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
      Text("Select a task to submit your work report.",color=Color.Gray,modifier=Modifier.padding(16.dp))
