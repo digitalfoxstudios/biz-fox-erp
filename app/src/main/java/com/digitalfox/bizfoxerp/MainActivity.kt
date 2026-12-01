@@ -178,7 +178,18 @@ class MainActivity:ComponentActivity(){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
      Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Add customer";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
-     if(createMode=="employee"){
+     if(createMode=="customer"){
+      OutlinedTextField(customerName,{customerName=it},label={Text("Customer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(customerPhone,{customerPhone=it},label={Text("Phone number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Text("Billing address",fontWeight=FontWeight.SemiBold,color=Navy)
+      OutlinedTextField(billingAddress,{billingAddress=it},label={Text("Billing address")},minLines=2,modifier=Modifier.fillMaxWidth())
+      Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=sameAddress,onCheckedChange={sameAddress=it;if(it)shippingAddress=billingAddress});Text("Shipping address same as billing")}
+      if(!sameAddress)OutlinedTextField(shippingAddress,{shippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
+      Divider()
+      Text("Customer portal login (optional)",fontWeight=FontWeight.SemiBold,color=Navy)
+      OutlinedTextField(customerUsername,{customerUsername=it.lowercase()},label={Text("Customer username")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(customerPassword,{customerPassword=it},label={Text("Set password (minimum 10 characters)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     }else if(createMode=="employee"){
       OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
       Text("Employee ID is generated automatically.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
@@ -192,14 +203,19 @@ class MainActivity:ComponentActivity(){
      }
      Spacer(Modifier.height(12.dp))
      Button(onClick={
-      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}\n      if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
-      if(createMode!="employee"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
+      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
+      if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
+      if(createMode!="employee"&&createMode!="customer"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
       scope.launch{
        try{
         val org=api.organizationId(s)
-        if(createMode=="employee"){
+        if(createMode=="customer"){
+         val customer=api.createCustomer(customerName,customerPhone,billingAddress,if(sameAddress)billingAddress else shippingAddress,customerUsername,customerPassword,s)
+         notice="Customer "+customer.optString("customer_code")+" created successfully."
+         customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
+        }else if(createMode=="employee"){
          val employee=api.createEmployee(employeeName,employeeDesignation,employeeUsername,employeePassword,s)
          notice="Employee ${employee.optString("employee_code")} created successfully."
          employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
