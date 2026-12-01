@@ -102,8 +102,15 @@ class NativeBizFoxApi(context:Context){
    "Dashboard"->{
     val combined=JSONArray()
     suspend fun add(kind:String,url:String){
-     val data=array(url,s.accessToken)
-     for(i in 0 until data.length()){data.getJSONObject(i).put("_kind",kind);combined.put(data.getJSONObject(i))}
+     var offset=0
+     while(true){
+      val pageUrl=if(url.contains("&limit=1000"))url.replace("&limit=1000","&limit=1000&offset=$offset") else url
+      val data=array(pageUrl,s.accessToken)
+      for(i in 0 until data.length()){data.getJSONObject(i).put("_kind",kind);combined.put(data.getJSONObject(i))}
+      if(data.length()<1000||!url.contains("&limit=1000"))break
+      offset+=1000
+      if(offset>=100000)break
+     }
     }
     if(role=="admin"){
      add("employee","/rest/v1/employees?select=id,employment_status&organization_id=eq.$org&employment_status=eq.active&limit=1000")
@@ -113,10 +120,14 @@ class NativeBizFoxApi(context:Context){
      add("attendance","/rest/v1/attendance_records?select=id,attendance_date,status&organization_id=eq.$org&attendance_date=eq.${LocalDate.now()}&limit=1000")
      add("invoice","/rest/v1/invoices?select=id,grand_total,amount_paid,payment_status,invoice_number,created_at&organization_id=eq.$org&order=created_at.desc&limit=1000")
     }else if(role=="staff"){
-     add("task","/rest/v1/tasks?select=id,title,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=100")
-     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=100")
+     add("task","/rest/v1/tasks?select=id,title,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=1000")
+     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=1000")
+     add("report","/rest/v1/task_reports?select=id,created_at&organization_id=eq.$org&submitted_by=eq.${s.userId}&order=created_at.desc&limit=1000")
     }else{
-     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&customer_id=eq.${customerId(s)?: "00000000-0000-0000-0000-000000000000"}&order=created_at.desc&limit=100")
+     val cid=customerId(s)?: "00000000-0000-0000-0000-000000000000"
+     add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&customer_id=eq.$cid&order=created_at.desc&limit=1000")
+     add("invoice","/rest/v1/invoices?select=id,grand_total,amount_paid,payment_status,invoice_number,created_at&organization_id=eq.$org&customer_id=eq.$cid&order=created_at.desc&limit=1000")
+     add("quotation","/rest/v1/quotations?select=id,grand_total,status,quotation_number,created_at&organization_id=eq.$org&customer_id=eq.$cid&order=created_at.desc&limit=1000")
     }
     return (0 until combined.length()).map{combined.getJSONObject(it)}
    }
