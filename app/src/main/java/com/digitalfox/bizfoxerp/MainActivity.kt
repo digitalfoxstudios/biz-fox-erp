@@ -76,6 +76,7 @@ class MainActivity:ComponentActivity(){
  var customerOptions by remember{mutableStateOf(listOf<JSONObject>())}
  var selectedCustomerId by remember{mutableStateOf("")}
  var selectedInvoice by remember{mutableStateOf<JSONObject?>(null)}
+ var selectedDocument by remember{mutableStateOf<JSONObject?>(null)}
  var paymentAmount by remember{mutableStateOf("")}
  var paymentMethod by remember{mutableStateOf("UPI")}
  var paymentReference by remember{mutableStateOf("")}
@@ -323,6 +324,7 @@ class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
          if(sub.isNotBlank())Text(sub,color=Color.Gray,modifier=Modifier.padding(top=5.dp))
+         if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
           Text("Paid ₹%.2f · Balance ₹%.2f".format(paid,balance),color=Color.Gray,modifier=Modifier.padding(top=5.dp))
@@ -423,6 +425,39 @@ class MainActivity:ComponentActivity(){
     }
    }){Text("Assign")}},
    dismissButton={TextButton(onClick={assignTarget=null}){Text("Cancel")}}
+  )
+ }
+ if(selectedDocument!=null){
+  val doc=selectedDocument!!
+  val isInvoice=page=="Invoices"
+  val lineItems=doc.optJSONArray("line_items")?:JSONArray()
+  AlertDialog(
+   onDismissRequest={selectedDocument=null},
+   title={Text(if(isInvoice)"Invoice details" else "Quotation details")},
+   text={Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(if(isInvoice)doc.optString("invoice_number") else doc.optString("quotation_number"),fontWeight=FontWeight.Bold,color=Navy)
+    Text("Date: "+(if(isInvoice)doc.optString("invoice_date") else doc.optString("quotation_date")))
+    if(doc.optString("due_date").isNotBlank())Text("Due date: "+doc.optString("due_date"))
+    for(i in 0 until lineItems.length()){
+     val item=lineItems.optJSONObject(i)?:continue
+     Divider()
+     Text(item.optString("description"),fontWeight=FontWeight.SemiBold)
+     Text("Qty: "+item.optString("quantity")+" · Rate: ₹"+item.optString("unit_price")+" · Amount: ₹"+item.optString("amount"),color=Color.Gray)
+    }
+    Divider()
+    Text("Subtotal: ₹%.2f".format(doc.optDouble("subtotal")))
+    Text("Discount: ₹%.2f".format(doc.optDouble("discount_amount")))
+    Text("Tax: ₹%.2f".format(doc.optDouble("tax_amount")))
+    Text("Grand total: ₹%.2f".format(doc.optDouble("grand_total")),fontWeight=FontWeight.Bold,color=Navy)
+    if(isInvoice){
+     Text("Paid: ₹%.2f".format(doc.optDouble("amount_paid")))
+     Text("Balance: ₹%.2f".format((doc.optDouble("grand_total")-doc.optDouble("amount_paid")).coerceAtLeast(0.0)))
+     Text("Payment status: "+doc.optString("payment_status").replace("_"," "))
+    }else Text("Status: "+doc.optString("status"))
+    if(doc.optString("terms").isNotBlank())Text("Terms: "+doc.optString("terms"))
+    if(doc.optString("notes").isNotBlank())Text("Notes: "+doc.optString("notes"))
+   }},
+   confirmButton={TextButton(onClick={selectedDocument=null}){Text("Close")}}
   )
  }
  if(selectedInvoice!=null){
