@@ -108,6 +108,11 @@ class NativeBizFoxApi(context:Context){
   return request("POST","/functions/v1/$name",payload,s.accessToken)
  }
 
+ suspend fun recordInvoicePayment(invoiceId:String,amount:String,paymentDate:String,paymentMethod:String,reference:String,s:NativeSession):JSONObject{
+  val payload=JSONObject().put("p_invoice_id",invoiceId).put("p_amount",amount).put("p_payment_date",paymentDate).put("p_payment_method",paymentMethod).put("p_reference",reference.ifBlank{JSONObject.NULL})
+  return request("POST","/rest/v1/rpc/record_invoice_payment",payload,s.accessToken)
+ }
+
  suspend fun createEmployee(fullName:String,designation:String,username:String,password:String,s:NativeSession):JSONObject{
   val org=organizationId(s)
   val payload=JSONObject().put("organization_id",org).put("full_name",fullName.trim())
