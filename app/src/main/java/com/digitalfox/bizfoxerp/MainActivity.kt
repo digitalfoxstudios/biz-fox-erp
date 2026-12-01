@@ -92,6 +92,8 @@ class MainActivity:ComponentActivity(){
  var selectedCustomerId by remember{mutableStateOf("")}
  var selectedInvoice by remember{mutableStateOf<JSONObject?>(null)}
  var selectedDocument by remember{mutableStateOf<JSONObject?>(null)}
+ var selectedReview by remember{mutableStateOf<JSONObject?>(null)}
+ var reviewFeedback by remember{mutableStateOf("")}
  var pendingPdf by remember{mutableStateOf<Pair<JSONObject,Boolean>?>(null)}
  var paymentAmount by remember{mutableStateOf("")}
  var paymentMethod by remember{mutableStateOf("UPI")}
@@ -488,7 +490,7 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
-       val heading=row.optString("original_name").ifBlank{row.optString("invoice_number")}.ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("customer_name").ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
+       val heading=row.optString("original_name").ifBlank{row.optString("invoice_number")}.ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("work_done").ifBlank{row.optString("customer_name")}.ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
        val sub=if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
@@ -505,6 +507,13 @@ class MainActivity:ComponentActivity(){
          }
          if(page=="Documents")TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl(row.optString("bucket_id"),row.optString("object_path"),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}catch(e:Exception){error=e.message?:"Could not open document."}}}){Icon(Icons.Default.Download,null);Text("Open / download")}
           if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
+         if(page=="Reports"||page=="My Reports"){
+          Text(row.optString("work_done"),color=Color(0xFF526176),modifier=Modifier.padding(top=5.dp))
+          Text("Task: "+row.optString("task_id"),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+          Text("Review: "+row.optString("report_status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=5.dp))
+          if(row.optString("manager_feedback").isNotBlank())Text("Manager feedback: "+row.optString("manager_feedback"),color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall)
+          if(role=="admin"&&row.optString("report_status")=="pending_review")TextButton(onClick={selectedReview=row;reviewFeedback=""}){Text("Review report")}
+         }
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
           Text("Paid ₹%.2f · Balance ₹%.2f".format(paid,balance),color=Color.Gray,modifier=Modifier.padding(top=5.dp))
@@ -609,6 +618,40 @@ class MainActivity:ComponentActivity(){
    dismissButton={TextButton(onClick={assignTarget=null}){Text("Cancel")}}
   )
  }
+ if(selectedReview!=null){
+  val report=selectedReview!!
+  AlertDialog(onDismissRequest={selectedReview=null},title={Text("Review work report")},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(report.optString("work_done"),color=Navy)
+    Text("Submitted: "+report.optString("created_at").take(10),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(reviewFeedback,{reviewFeedback=it},label={Text("Feedback (required for revision)")},minLines=2,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={
+   TextButton(enabled=!loading,onClick={
+    val s=session?:return@TextButton
+    if(reviewFeedback.isBlank()){error="Add feedback before requesting a revision.";return@TextButton}
+    loading=true;error=""
+    scope.launch{try{
+     api.updateRecord("task_reports",report.getString("id"),JSONObject().put("report_status","revision_requested").put("manager_feedback",reviewFeedback.trim()),s)
+     api.updateRecord("tasks",report.getString("task_id"),JSONObject().put("status","in_progress"),s)
+     selectedReview=null;notice="Revision requested. The staff member can submit an updated report.";rows=api.loadWorkspace(s,"Reports",role)
+    }catch(e:Exception){error=e.message?:"Could not request revision."}
+     loading=false
+    }
+   }){Text("Request revision")}
+   TextButton(enabled=!loading,onClick={
+    val s=session?:return@TextButton
+    loading=true;error=""
+    scope.launch{try{
+     api.updateRecord("task_reports",report.getString("id"),JSONObject().put("report_status","approved").put("manager_feedback",reviewFeedback.trim().ifBlank{JSONObject.NULL}),s)
+     if(report.optString("task_status")=="completed")api.updateRecord("tasks",report.getString("task_id"),JSONObject().put("status","completed"),s)
+     selectedReview=null;notice="Work report approved.";rows=api.loadWorkspace(s,"Reports",role)
+    }catch(e:Exception){error=e.message?:"Could not approve report."}
+     loading=false
+    }
+   }){Text("Approve report")}
+  },dismissButton={TextButton(onClick={selectedReview=null}){Text("Cancel")}})
+ }
  if(selectedDocument!=null){
   val doc=selectedDocument!!
   val isInvoice=page=="Invoices"
@@ -710,8 +753,7 @@ class MainActivity:ComponentActivity(){
         api.uploadImage("task-reports",path,photo,s)
         api.updateRecord("task_reports",reportId,JSONObject().put("photo_paths",JSONArray().put(path)),s)
        }
-       if(reportCompleted)api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","completed"),s)
-       else api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
+       api.updateRecord("tasks",task.getString("id"),JSONObject().put("status","in_progress"),s)
        notice=if(reportCompleted)"Task completion report submitted." else "Work report submitted."
       }
       reportTask=null;reportText="";reportIsComplaint=false;reportCompleted=false;reportPhoto=null;load(page)
