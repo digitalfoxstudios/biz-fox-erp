@@ -143,6 +143,12 @@ class NativeBizFoxApi(context:Context){
   return (0 until data.length()).map{data.getJSONObject(it)}
  }
 
+ suspend fun countUnreadChatMessages(s:NativeSession):Int{
+  val org=organizationId(s)
+  val data=array("/rest/v1/chat_messages?select=id&organization_id=eq.$org&sender_id=neq.${s.userId}&read_at=is.null&limit=1000",s.accessToken)
+  return data.length()
+ }
+
  suspend fun loadChatMessages(conversationId:String,s:NativeSession):List<JSONObject>{
   val data=array("/rest/v1/chat_messages?select=*&conversation_id=eq.$conversationId&order=created_at.asc&limit=300",s.accessToken)
   val messages=(0 until data.length()).map{data.getJSONObject(it)}
