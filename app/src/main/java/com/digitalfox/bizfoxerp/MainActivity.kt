@@ -101,7 +101,7 @@ class MainActivity:ComponentActivity(){
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
   val pending=pendingPdf
   if(uri!=null&&pending!=null){
-   try{context.contentResolver.openOutputStream(uri)?.use{it.write(buildDocumentPdf(pending.first,pending.second))};notice="PDF exported successfully."}
+   try{val output=context.contentResolver.openOutputStream(uri)?:throw IllegalStateException("Could not open the selected file.");output.use{it.write(buildDocumentPdf(pending.first,pending.second))};notice="PDF exported successfully."}
    catch(e:Exception){error=e.message?: "Could not export PDF."}
   }
   pendingPdf=null
