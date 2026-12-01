@@ -83,7 +83,7 @@ class NativeBizFoxApi(context:Context){
   val path=when(page){
    "Tasks & Work"->"/rest/v1/tasks?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "My Tasks"->"/rest/v1/tasks?select=*&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=100"
-   "Complaints"->"/rest/v1/grievances?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
+   "Complaints"->"/rest/v1/grievances?select=*&organization_id=eq.$org"+if(role=="staff")"&assigned_to=eq.${s.userId}" else ""+"&order=created_at.desc&limit=100"
    "My Complaints"->"/rest/v1/grievances?select=*&organization_id=eq.$org&customer_id=eq.${customerId(s)?: "00000000-0000-0000-0000-000000000000"}&order=created_at.desc&limit=100"
    "Employees"->"/rest/v1/employees?select=id,employee_code,full_name,designation,employment_status,user_id&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Customers"->"/rest/v1/customers?select=id,customer_code,customer_name,phone,status,billing_address,shipping_address&organization_id=eq.$org&order=created_at.desc&limit=100"
