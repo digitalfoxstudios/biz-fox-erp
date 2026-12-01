@@ -134,6 +134,13 @@ class MainActivity:ComponentActivity(){
  var profileAvatarPath by remember{mutableStateOf("")}
  var profileAvatarUrl by remember{mutableStateOf("")}
  var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
+ var siteRows by remember{mutableStateOf(listOf<JSONObject>())}
+ var selectedSiteId by remember{mutableStateOf("")}
+ var siteName by remember{mutableStateOf("")}
+ var siteAddress by remember{mutableStateOf("")}
+ var siteContactPerson by remember{mutableStateOf("")}
+ var siteContactPhone by remember{mutableStateOf("")}
+ var siteNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
  val scope= rememberCoroutineScope()
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
@@ -199,6 +206,7 @@ class MainActivity:ComponentActivity(){
   if(target=="Chat"){loading=false;return}
   if(target=="Profile"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else "";error=""}catch(e:Exception){error=e.message?: "Could not load profile."};loading=false};return}
   val s=session?:return
+  if(target=="Work Sites"){loading=true;scope.launch{try{siteRows=api.loadCustomerSites(s,role);error=""}catch(e:Exception){error=e.message?: "Could not load work sites."};loading=false};return}
   loading=true
   scope.launch{
    try{rows=api.loadWorkspace(s,target,role);error=""}
@@ -280,9 +288,9 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat")
    "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Profile","Chat")
-   else->listOf("Dashboard","My Complaints","Quotations","Invoices","Profile","Chat")
+   else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
    drawerState=drawerState,
@@ -308,6 +316,7 @@ class MainActivity:ComponentActivity(){
        "Complaints","My Complaints"->Icons.Default.SupportAgent
        "Employees"->Icons.Default.Groups
        "Customers"->Icons.Default.People
+       "Work Sites"->Icons.Default.LocationOn
        "Attendance"->Icons.Default.EventAvailable
        "Quotations"->Icons.Default.RequestQuote
        "Invoices"->Icons.Default.ReceiptLong
@@ -348,7 +357,7 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      Spacer(Modifier.height(14.dp))
-     Text("Biz FOX ERP  ·  v2.0.6",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+     Text("Biz FOX ERP  ·  v2.0.7",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
      }
     }
    }
@@ -368,7 +377,7 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Add customer";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Add customer";"site"->"Add work site";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="customer"){
       OutlinedTextField(customerName,{customerName=it},label={Text("Customer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -381,6 +390,17 @@ class MainActivity:ComponentActivity(){
       Text("Customer portal login (optional)",fontWeight=FontWeight.SemiBold,color=Navy)
       OutlinedTextField(customerUsername,{customerUsername=it.lowercase()},label={Text("Customer username")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerPassword,{customerPassword=it},label={Text("Set password (minimum 10 characters)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     }else if(createMode=="site"){
+      if(role=="admin"){
+       Text("Select customer",color=Navy,fontWeight=FontWeight.SemiBold)
+       customerOptions.forEach{customer->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id")});Text(customer.optString("customer_name"))}}
+      }
+      OutlinedTextField(siteName,{siteName=it},label={Text("Site name (e.g. Factory, Branch 1)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteAddress,{siteAddress=it},label={Text("Full work site address")},minLines=3,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteContactPerson,{siteContactPerson=it},label={Text("Site contact person (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteContactPhone,{siteContactPhone=it},label={Text("Site contact phone (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteNotes,{siteNotes=it},label={Text("Access instructions / notes (optional)")},minLines=2,modifier=Modifier.fillMaxWidth())
+      Text("Save multiple locations under one customer account.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
      }else if(createMode=="quotation"||createMode=="invoice"){
       Text("Select customer",fontWeight=FontWeight.SemiBold,color=Navy)
       if(customerOptions.isEmpty())Text("No customers found. Add a customer first.",color=Color.Gray)
@@ -416,6 +436,15 @@ class MainActivity:ComponentActivity(){
       OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
       OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
       if(createMode=="complaint"&&role=="customer"){
+       Text("Select work site",color=Navy,fontWeight=FontWeight.SemiBold)
+       if(siteRows.isEmpty())Text("No saved work sites. Add one from Work Sites first.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+       else{
+        Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId.isBlank(),onClick={selectedSiteId=""});Text("No specific site")}
+        siteRows.forEach{site->Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
+         RadioButton(selected=selectedSiteId==site.optString("id"),onClick={selectedSiteId=site.optString("id")})
+         Column{Text(site.optString("site_name"),fontWeight=FontWeight.SemiBold,color=Navy);Text(site.optString("site_address"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+        }}
+       }
        Text("Attach site / complaint photo (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedButton(onClick={cameraPicker.launch(null)}){Icon(Icons.Default.PhotoCamera,null);Spacer(Modifier.width(4.dp));Text("Camera")}
@@ -426,6 +455,8 @@ class MainActivity:ComponentActivity(){
      }
      Spacer(Modifier.height(12.dp))
      Button(onClick={
+      if(createMode=="site"&&(siteName.trim().length<2||siteAddress.trim().length<5)){error="Enter a site name and complete address.";return@Button}
+      if(createMode=="site"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select a customer.";return@Button}
       if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
@@ -435,7 +466,14 @@ class MainActivity:ComponentActivity(){
       scope.launch{
        try{
         val org=api.organizationId(s)
-        if(createMode=="quotation"||createMode=="invoice"){
+        if(createMode=="site"){
+         val cid=if(role=="customer")api.customerId(s) else selectedCustomerId
+         val customerId=cid?:throw IllegalStateException("Customer profile is not linked. Select a customer first.")
+         val saved=api.createCustomerSite(customerId,siteName,siteAddress,siteContactPerson,siteContactPhone,siteNotes,s)
+         notice="Work site "+saved.optString("site_name")+" saved."
+         siteName="";siteAddress="";siteContactPerson="";siteContactPhone="";siteNotes="";createMode=""
+         siteRows=api.loadCustomerSites(s,role)
+        }else if(createMode=="quotation"||createMode=="invoice"){
          val qty=documentQuantity.toDouble()
          val rate=documentRate.toDouble()
          val discount=(documentDiscount.toDoubleOrNull()?:0.0)
@@ -470,7 +508,14 @@ class MainActivity:ComponentActivity(){
          api.insertRecord("tasks",payload,s)
         }else{
          val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category","General service").put("priority","normal").put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
-         if(role=="customer"){val cid=api.customerId(s)?:throw IllegalStateException("Customer profile is not linked.");payload.put("customer_id",cid)}
+         if(role=="customer"){
+          val cid=api.customerId(s)?:throw IllegalStateException("Customer profile is not linked.")
+          payload.put("customer_id",cid)
+          if(selectedSiteId.isNotBlank()){
+           if(siteRows.none{it.optString("id")==selectedSiteId})throw IllegalStateException("Selected work site is no longer available.")
+           payload.put("site_id",selectedSiteId)
+          }
+         }
          val created=api.insertRecord("grievances",payload,s)
          if(role=="customer"&&reportPhoto!=null){
           if(created.length()==0)throw IllegalStateException("Complaint was saved but no record ID was returned.")
@@ -654,8 +699,8 @@ class MainActivity:ComponentActivity(){
      }
     }
     if(page=="Documents"&&role in listOf("admin","staff")){Button(onClick={documentPicker.launch(arrayOf("image/*","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain"))},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),enabled=!loading){Icon(Icons.Default.CloudUpload,null);Spacer(Modifier.width(8.dp));Text("Upload image or document")}}
-     if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Quotations","Invoices"))||(role=="customer"&&page=="My Complaints")){
-     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";"Quotations"->"quotation";"Invoices"->"invoice";else->"complaint"};if(page=="Quotations"||page=="Invoices"){selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers",role)}catch(e:Exception){error=e.message?: "Could not load customers"}}};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";notice="";error=""},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";"Quotations"->"Create quotation";"Invoices"->"Create invoice";else->"New complaint"})}
+     if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Work Sites","Quotations","Invoices"))||(role=="customer"&&page in listOf("My Complaints","Work Sites"))){
+     Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";"Work Sites"->"site";"Quotations"->"quotation";"Invoices"->"invoice";else->"complaint"};if(page=="Quotations"||page=="Invoices"){selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers",role)}catch(e:Exception){error=e.message?: "Could not load customers"}}};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";siteName="";siteAddress="";siteContactPerson="";siteContactPhone="";siteNotes="";selectedSiteId="";notice="";error="";if(page=="Work Sites"&&role=="admin"){scope.launch{try{customerOptions=api.loadWorkspace(session!!,"Customers","admin")}catch(e:Exception){error=e.message?: "Could not load customers"}}};if(page=="Work Sites"&&role=="customer"){scope.launch{try{siteRows=api.loadCustomerSites(session!!,role)}catch(e:Exception){error=e.message?: "Could not load work sites"}}};if(page=="My Complaints"&&role=="customer"){scope.launch{try{siteRows=api.loadCustomerSites(session!!,role)}catch(e:Exception){error=e.message?: "Could not load work sites"}}}},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";"Work Sites"->"Add work site";"Quotations"->"Create quotation";"Invoices"->"Create invoice";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
      Text("Select a task to submit your work report.",color=Color.Gray,modifier=Modifier.padding(16.dp))
