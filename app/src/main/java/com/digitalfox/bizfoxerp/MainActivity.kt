@@ -588,11 +588,13 @@ class MainActivity:ComponentActivity(){
  if(assignTarget!=null){
   AlertDialog(
    onDismissRequest={assignTarget=null},
-   title={Text("Assign complaint to employee")},
+   title={Text(if(page=="Tasks & Work")"Assign task to staff" else "Assign complaint to staff")},
    text={
     Column(Modifier.heightIn(max=360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     if(employeeRows.isEmpty())Text("No employees found.")
-     employeeRows.forEach{employee->
+     Text("Only active employees with a staff login can receive assignments.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+     val assignableEmployees=employeeRows.filter{it.optString("employment_status")=="active"&&it.optString("user_id").isNotBlank()}
+     if(assignableEmployees.isEmpty())Text("No active staff logins are available. Add an employee and create their staff login first.",color=Color.Gray)
+     assignableEmployees.forEach{employee->
       val id=employee.optString("user_id")
       Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
        RadioButton(selected=assignSelected==id,onClick={assignSelected=id},enabled=id.isNotBlank())
