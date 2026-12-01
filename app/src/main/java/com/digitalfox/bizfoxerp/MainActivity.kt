@@ -47,7 +47,11 @@ import java.time.Instant
 
 private val Navy=Color(0xFF17253B)
 private val Orange=Color(0xFFE77B18)
-private val Canvas=Color(0xFFF4F6FA)
+private val Canvas=Color(0xFFF1F3F8)
+private val Teal=Color(0xFF168C87)
+private val Blue=Color(0xFF3978C5)
+private val Violet=Color(0xFF7864B5)
+private val WarmCard=Color(0xFFFFF8F0)
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){
@@ -92,6 +96,13 @@ class MainActivity:ComponentActivity(){
  var selectedCustomerId by remember{mutableStateOf("")}
  var selectedInvoice by remember{mutableStateOf<JSONObject?>(null)}
  var selectedDocument by remember{mutableStateOf<JSONObject?>(null)}
+ var selectedRecord by remember{mutableStateOf<JSONObject?>(null)}
+ var editCustomer by remember{mutableStateOf<JSONObject?>(null)}
+ var editCustomerName by remember{mutableStateOf("")}
+ var editCustomerPhone by remember{mutableStateOf("")}
+ var editBillingAddress by remember{mutableStateOf("")}
+ var editShippingAddress by remember{mutableStateOf("")}
+ var editCustomerStatus by remember{mutableStateOf("active")}
  var selectedReview by remember{mutableStateOf<JSONObject?>(null)}
  var reviewFeedback by remember{mutableStateOf("")}
  var pendingPdf by remember{mutableStateOf<Pair<JSONObject,Boolean>?>(null)}
@@ -494,8 +505,16 @@ class MainActivity:ComponentActivity(){
        val sub=if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
-         Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-         if(sub.isNotBlank())Text(sub,color=Color.Gray,modifier=Modifier.padding(top=5.dp))
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+          Box(Modifier.width(5.dp).height(42.dp).background(when(page){"Customers"->Orange;"Employees"->Teal;"Tasks & Work","My Tasks"->Blue;"Complaints","My Complaints"->Violet;"Invoices"->Teal;"Quotations"->Orange;else->Blue},RoundedCornerShape(4.dp)))
+          Spacer(Modifier.width(11.dp))
+          Column(Modifier.weight(1f)){Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium);Text(page.uppercase(),color=when(page){"Customers"->Orange;"Employees"->Teal;"Invoices"->Teal;"Quotations"->Orange;else->Blue},style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
+         }
+         if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
+         Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+          OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
+          if(role=="admin"&&page=="Customers")Button(onClick={editCustomer=row;editCustomerName=row.optString("customer_name");editCustomerPhone=row.optString("phone");editBillingAddress=row.optString("billing_address");editShippingAddress=row.optString("shipping_address");editCustomerStatus=row.optString("status").ifBlank{"active"}},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Icon(Icons.Default.Edit,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Edit")}
+         }
          if(page=="Complaints"||page=="My Complaints"){
           val tracking=row.optString("tracking_number")
           if(tracking.isNotBlank())Text("Tracking ID: $tracking",color=Navy,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=6.dp))
@@ -653,6 +672,42 @@ class MainActivity:ComponentActivity(){
     }
    }){Text("Approve report")}
   },dismissButton={TextButton(onClick={selectedReview=null}){Text("Cancel")}})
+ }
+ if(selectedRecord!=null){
+  val record=selectedRecord!!
+  AlertDialog(onDismissRequest={selectedRecord=null},title={Text("Record details",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind")&&!record.isNull(it)}.forEach{key->
+     val value=record.opt(key)?.toString().orEmpty()
+     if(value.isNotBlank()&&value!="null")Column{
+      Text(key.replace("_"," ").replaceFirstChar{it.uppercase()},color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+      Text(value,color=Navy,style=MaterialTheme.typography.bodyMedium)
+     }
+    }
+   }
+  },confirmButton={TextButton(onClick={selectedRecord=null}){Text("Close")}})
+ }
+ if(editCustomer!=null){
+  val customer=editCustomer!!
+  AlertDialog(onDismissRequest={editCustomer=null},title={Text("Edit customer",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    OutlinedTextField(editCustomerName,{editCustomerName=it},label={Text("Customer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerPhone,{editCustomerPhone=it},label={Text("Phone number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editBillingAddress,{editBillingAddress=it},label={Text("Billing address")},minLines=2,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
+    Text("Customer status",color=Navy,fontWeight=FontWeight.SemiBold)
+    Row(verticalAlignment=Alignment.CenterVertically){listOf("active","inactive").forEach{status->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=editCustomerStatus==status,onClick={editCustomerStatus=status});Text(status.replaceFirstChar{it.uppercase()})}}}
+   }
+  },confirmButton={TextButton(enabled=!loading&&editCustomerName.isNotBlank(),onClick={
+   val s=session?:return@TextButton
+   loading=true;error=""
+   scope.launch{try{
+    api.updateRecord("customers",customer.getString("id"),JSONObject().put("customer_name",editCustomerName.trim()).put("phone",editCustomerPhone.trim()).put("billing_address",editBillingAddress.trim()).put("shipping_address",editShippingAddress.trim()).put("status",editCustomerStatus),s)
+    editCustomer=null;notice="Customer details updated.";rows=api.loadWorkspace(s,"Customers",role)
+   }catch(e:Exception){error=e.message?:"Customer update failed."}
+    loading=false
+   }
+  }){Text("Save changes")}},dismissButton={TextButton(onClick={editCustomer=null}){Text("Cancel")}})
  }
  if(selectedDocument!=null){
   val doc=selectedDocument!!
