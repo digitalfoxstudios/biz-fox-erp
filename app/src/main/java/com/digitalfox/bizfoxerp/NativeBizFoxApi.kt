@@ -66,6 +66,23 @@ class NativeBizFoxApi(context:Context){
   throw IOException("This account is not linked to an active company workspace.")
  }
 
+ suspend fun loadMyProfile(s:NativeSession):JSONObject{
+  val user=request("GET","/auth/v1/user",null,s.accessToken)
+  val metadata=user.optJSONObject("user_metadata")?:JSONObject()
+  return JSONObject().put("id",s.userId).put("email",user.optString("email",s.email))
+   .put("full_name",metadata.optString("full_name")).put("phone",metadata.optString("phone"))
+   .put("avatar_path",metadata.optString("avatar_path"))
+ }
+
+ suspend fun updateMyProfile(fullName:String,phone:String,avatarPath:String?,s:NativeSession):JSONObject{
+  require(fullName.trim().length>=2) { "Enter your full name." }
+  val user=request("GET","/auth/v1/user",null,s.accessToken)
+  val metadata=user.optJSONObject("user_metadata")?:JSONObject()
+  metadata.put("full_name",fullName.trim()).put("phone",phone.trim())
+  if(!avatarPath.isNullOrBlank())metadata.put("avatar_path",avatarPath)
+  return request("PUT","/auth/v1/user",JSONObject().put("data",metadata),s.accessToken)
+ }
+
  suspend fun organizationId(s:NativeSession):String{
   val members=array("/rest/v1/organization_members?select=organization_id&user_id=eq.${s.userId}&status=eq.active&limit=1",s.accessToken)
   if(members.length()>0)return members.getJSONObject(0).getString("organization_id")
@@ -252,7 +269,7 @@ class NativeBizFoxApi(context:Context){
   uploadFile(bucket,path,bytes,"image/jpeg",s)
 
  suspend fun uploadFile(bucket:String,path:String,bytes:ByteArray,mimeType:String,s:NativeSession):String=withContext(Dispatchers.IO){
-  require(bucket in setOf("bizfox-chat-files","customer-complaints","office-documents","task-expenses","task-reports")) { "Unsupported storage bucket." }
+  require(bucket in setOf("bizfox-chat-files","customer-complaints","office-documents","task-expenses","task-reports","profile-photos")) { "Unsupported storage bucket." }
   require(bytes.isNotEmpty()) { "Select a file before uploading." }
   val encodedPath=path.split("/").joinToString("/") { android.net.Uri.encode(it) }
   val mediaType=mimeType.toMediaType()
