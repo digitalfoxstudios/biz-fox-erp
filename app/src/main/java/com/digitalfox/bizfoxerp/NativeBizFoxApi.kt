@@ -135,7 +135,31 @@ class NativeBizFoxApi(context:Context){
    else->if(role=="customer")"/rest/v1/grievances?select=*&organization_id=eq.$org&customer_id=eq.${customerId(s)?: "00000000-0000-0000-0000-000000000000"}&order=created_at.desc&limit=20" else "/rest/v1/tasks?select=*&organization_id=eq.$org&order=created_at.desc&limit=10"
   }
   val result=array(path,s.accessToken)
-  return (0 until result.length()).map{result.getJSONObject(it)}
+  val records=(0 until result.length()).map{result.getJSONObject(it)}
+  // assigned_to stores the authenticated user's UUID, not an employee display name.
+  // Resolve it through the organization-scoped employee directory for manager views.
+  if(role=="admin" && page in listOf("Tasks & Work","Complaints")){
+   try{
+    val directory=array("/rest/v1/employees?select=user_id,full_name,employee_code&organization_id=eq.$org&limit=500",s.accessToken)
+    val names=HashMap<String,String>()
+    for(i in 0 until directory.length()){
+     val employee=directory.getJSONObject(i)
+     val userId=employee.optString("user_id")
+     if(userId.isNotBlank()){
+      val fullName=employee.optString("full_name").ifBlank{"Employee"}
+      val code=employee.optString("employee_code")
+      names[userId]=if(code.isBlank())fullName else "$fullName ($code)"
+     }
+    }
+    for(record in records){
+     val assignedId=record.optString("assigned_to")
+     if(assignedId.isNotBlank())record.put("_assigned_to_name",names[assignedId]?: "Employee profile not found")
+    }
+   }catch(_:Exception){
+    for(record in records)if(record.optString("assigned_to").isNotBlank())record.put("_assigned_to_name","Employee name unavailable")
+   }
+  }
+  return records
  }
 
  suspend fun loadChatConversations(s:NativeSession):List<JSONObject>{
