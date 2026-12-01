@@ -75,6 +75,10 @@ class MainActivity:ComponentActivity(){
  var customerPassword by remember{mutableStateOf("")}
  var customerOptions by remember{mutableStateOf(listOf<JSONObject>())}
  var selectedCustomerId by remember{mutableStateOf("")}
+ var selectedInvoice by remember{mutableStateOf<JSONObject?>(null)}
+ var paymentAmount by remember{mutableStateOf("")}
+ var paymentMethod by remember{mutableStateOf("UPI")}
+ var paymentReference by remember{mutableStateOf("")}
  var documentItem by remember{mutableStateOf("")}
  var documentQuantity by remember{mutableStateOf("1")}
  var documentRate by remember{mutableStateOf("")}
@@ -298,13 +302,20 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
-       val heading=row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("customer_name").ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}
-       val sub=row.optString("description").ifBlank{row.optString("status")}
+       val heading=row.optString("invoice_number").ifBlank{row.optString("quotation_number").ifBlank{row.optString("title").ifBlank{row.optString("subject").ifBlank{row.optString("customer_name").ifBlank{row.optString("full_name").ifBlank{row.optString("tracking_number").ifBlank{"Record"}}}}}}}
+       val sub=if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
          if(sub.isNotBlank())Text(sub,color=Color.Gray,modifier=Modifier.padding(top=5.dp))
-         if(row.optString("status").isNotBlank())Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
+         if(page=="Invoices"){
+          val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
+          Text("Paid ₹%.2f · Balance ₹%.2f".format(paid,balance),color=Color.Gray,modifier=Modifier.padding(top=5.dp))
+          Text(row.optString("payment_status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=5.dp))
+          if(role=="admin"&&balance>0&&row.optString("payment_status")!="cancelled")TextButton(onClick={selectedInvoice=row;paymentAmount="";paymentMethod="UPI";paymentReference=""}){Text("Record payment")}
+         }else if(page=="Quotations"){
+          Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
+         }else if(row.optString("status").isNotBlank())Text(row.optString("status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=8.dp))
          if(page=="My Tasks"||page=="Tasks & Work"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
@@ -397,6 +408,38 @@ class MainActivity:ComponentActivity(){
     }
    }){Text("Assign")}},
    dismissButton={TextButton(onClick={assignTarget=null}){Text("Cancel")}}
+  )
+ }
+ if(selectedInvoice!=null){
+  val invoice=selectedInvoice!!
+  val total=invoice.optDouble("grand_total")
+  val paid=invoice.optDouble("amount_paid")
+  val balance=(total-paid).coerceAtLeast(0.0)
+  AlertDialog(
+   onDismissRequest={selectedInvoice=null},
+   title={Text("Record invoice payment")},
+   text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(invoice.optString("invoice_number"),fontWeight=FontWeight.Bold,color=Navy)
+    Text("Outstanding balance: ₹%.2f".format(balance),color=Color.Gray)
+    OutlinedTextField(paymentAmount,{paymentAmount=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Payment amount (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(paymentMethod,{paymentMethod=it},label={Text("Payment method (Cash / UPI / Bank)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(paymentReference,{paymentReference=it},label={Text("Transaction reference (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   }},
+   confirmButton={TextButton(enabled=!loading,onClick={
+    val s=session?:return@TextButton
+    val amount=paymentAmount.toBigDecimalOrNull()
+    if(amount==null||amount<=java.math.BigDecimal.ZERO){error="Enter a valid payment amount.";return@TextButton}
+    if(amount>java.math.BigDecimal.valueOf(balance)){error="Payment cannot exceed the outstanding balance.";return@TextButton}
+    if(paymentMethod.isBlank()){error="Enter the payment method.";return@TextButton}
+    loading=true;error=""
+    scope.launch{try{
+     api.recordInvoicePayment(invoice.getString("id"),amount.toPlainString(),LocalDate.now().toString(),paymentMethod.trim(),paymentReference.trim(),s)
+     selectedInvoice=null;paymentAmount="";paymentReference="";notice="Payment recorded and invoice balance updated.";rows=api.loadWorkspace(s,"Invoices",role)
+    }catch(e:Exception){error=e.message?:"Payment could not be recorded."}
+     loading=false
+    }
+   }){Text("Save payment")}},
+   dismissButton={TextButton(onClick={selectedInvoice=null}){Text("Cancel")}}
   )
  }
  if(reportTask!=null){
