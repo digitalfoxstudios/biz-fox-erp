@@ -143,10 +143,14 @@ class NativeBizFoxApi(context:Context){
   return messages
  }
 
- suspend fun sendChatMessage(conversationId:String,body:String,s:NativeSession):JSONObject{
-  require(body.isNotBlank()&&body.length<=10000){"Enter a message up to 10,000 characters."}
+ suspend fun sendChatMessage(conversationId:String,body:String,s:NativeSession,attachmentPath:String?=null,attachmentName:String?=null,attachmentType:String?=null,attachmentSize:Long?=null):JSONObject{
+  require((body.isNotBlank()||!attachmentPath.isNullOrBlank())&&body.length<=10000){"Enter a message or attach a file."}
   val payload=JSONObject().put("conversation_id",conversationId).put("organization_id",organizationId(s))
    .put("sender_id",s.userId).put("body",body.trim())
+  if(!attachmentPath.isNullOrBlank())payload.put("attachment_path",attachmentPath)
+  if(!attachmentName.isNullOrBlank())payload.put("attachment_name",attachmentName)
+  if(!attachmentType.isNullOrBlank())payload.put("attachment_type",attachmentType)
+  if(attachmentSize!=null)payload.put("attachment_size",attachmentSize)
   val inserted=insertRecord("chat_messages",payload,s)
   if(inserted.length()==0)throw IOException("Message was not returned by the server.")
   return inserted.getJSONObject(0)
