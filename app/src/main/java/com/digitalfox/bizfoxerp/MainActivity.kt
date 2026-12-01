@@ -66,6 +66,7 @@ class MainActivity:ComponentActivity(){
  var loading by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
  var notice by remember{mutableStateOf("")}
+ var unreadChatCount by remember{mutableStateOf(0)}
  var rows by remember{mutableStateOf(listOf<JSONObject>())}
  var identity by remember{mutableStateOf("")}
  var password by remember{mutableStateOf("")}
@@ -162,7 +163,7 @@ class MainActivity:ComponentActivity(){
   val s=session
   if(s!=null){
    loading=true
-   try{val resolved=api.resolveRole(s);role=resolved.first;name=resolved.second;page="Dashboard";rows=api.loadWorkspace(s,page,role)}
+   try{val resolved=api.resolveRole(s);role=resolved.first;name=resolved.second;page="Dashboard";rows=api.loadWorkspace(s,page,role);unreadChatCount=api.countUnreadChatMessages(s)}
    catch(e:Exception){error=e.message?: "Session expired";api.clearSession();session=null}
    loading=false
   }
@@ -267,9 +268,9 @@ class MainActivity:ComponentActivity(){
       }
       NavigationDrawerItem(
        icon={Icon(navIcon,contentDescription=null)},
-       label={Text(item,fontWeight=if(page==item)FontWeight.SemiBold else FontWeight.Medium)},
+       label={Text(if(item=="Chat"&&unreadChatCount>0)"Chat · "+unreadChatCount else item,fontWeight=if(page==item)FontWeight.SemiBold else FontWeight.Medium)},
        selected=page==item,
-       onClick={page=item;createMode="";scope.launch{drawerState.close()};load(item)},
+       onClick={page=item;createMode="";scope.launch{drawerState.close();if(item=="Chat"){try{unreadChatCount=api.countUnreadChatMessages(session!!)}catch(_:Exception){}}};load(item)},
        modifier=Modifier.padding(horizontal=12.dp,vertical=3.dp),
        shape=RoundedCornerShape(14.dp),
        colors=NavigationDrawerItemDefaults.colors(
