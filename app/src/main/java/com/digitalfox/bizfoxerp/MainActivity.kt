@@ -460,7 +460,7 @@ class MainActivity:ComponentActivity(){
       if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
-      if(createMode!="employee"&&createMode!="customer"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
+      if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
       scope.launch{
