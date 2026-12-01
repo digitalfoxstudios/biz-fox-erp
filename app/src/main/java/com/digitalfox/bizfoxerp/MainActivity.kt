@@ -225,6 +225,7 @@ class MainActivity:ComponentActivity(){
     TextButton(onClick={registerMode=false;error=""},modifier=Modifier.fillMaxWidth()){Text("Back to sign in")}
    }
   }
+  }
  }else{
   val menu=when(role){
    "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Attendance","Quotations","Invoices","Reports","Documents")
