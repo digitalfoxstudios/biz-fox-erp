@@ -324,6 +324,15 @@ class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
          if(sub.isNotBlank())Text(sub,color=Color.Gray,modifier=Modifier.padding(top=5.dp))
+         if(page=="Complaints"||page=="My Complaints"){
+          val tracking=row.optString("tracking_number")
+          if(tracking.isNotBlank())Text("Tracking ID: $tracking",color=Navy,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=6.dp))
+          val category=row.optString("category")
+          val priority=row.optString("priority")
+          if(category.isNotBlank()||priority.isNotBlank())Text(listOf(category,priority.replaceFirstChar{it.uppercase()}).filter{it.isNotBlank()}.joinToString(" · "),color=Color.Gray,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=4.dp))
+          val resolution=row.optString("resolution_notes").ifBlank{row.optString("completion_report")}
+          if(resolution.isNotBlank())Text("Resolution: $resolution",color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=6.dp))
+         }
          if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
