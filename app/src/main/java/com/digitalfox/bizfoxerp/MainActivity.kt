@@ -57,7 +57,7 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   val api=NativeBizFoxApi(this)
-  setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Navy,secondary=Orange,background=Canvas)){BizFoxRoot(api)}}
+  setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Navy,secondary=Orange,tertiary=Teal,background=Canvas,surface=Color(0xFFFFFEFC))){BizFoxRoot(api)}}
  }
 }
 
@@ -310,7 +310,7 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      Spacer(Modifier.height(14.dp))
-     Text("Biz FOX ERP  ·  v2.0.2",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+     Text("Biz FOX ERP  ·  v2.0.3",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
      }
     }
    }
