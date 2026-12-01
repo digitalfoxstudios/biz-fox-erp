@@ -320,11 +320,12 @@ class NativeBizFoxApi(context:Context){
   val builder=Request.Builder().url(base+path).addHeader("apikey",key).addHeader("Accept","application/json")
   if(token!=null)builder.addHeader("Authorization","Bearer $token")
   if(body!=null)builder.addHeader("Content-Type","application/json")
-  if(method=="POST"||method=="PATCH")builder.addHeader("Prefer","return=representation")
+  if(method=="POST"||method=="PATCH"||method=="PUT")builder.addHeader("Prefer","return=representation")
   val requestBody=body?.toString()?.toRequestBody("application/json".toMediaType())
   val req=when(method){
    "POST"->builder.post(requestBody?: "{}".toRequestBody("application/json".toMediaType())).build()
    "PATCH"->builder.patch(requestBody?: "{}".toRequestBody("application/json".toMediaType())).build()
+   "PUT"->builder.put(requestBody?: "{}".toRequestBody("application/json".toMediaType())).build()
    "DELETE"->builder.delete().build()
    else->builder.get().build()
   }
