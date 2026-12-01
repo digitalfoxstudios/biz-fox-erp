@@ -98,6 +98,10 @@ class MainActivity:ComponentActivity(){
  var selectedDocument by remember{mutableStateOf<JSONObject?>(null)}
  var selectedRecord by remember{mutableStateOf<JSONObject?>(null)}
  var editCustomer by remember{mutableStateOf<JSONObject?>(null)}
+ var editGenericRecord by remember{mutableStateOf<JSONObject?>(null)}
+ var editGenericField1 by remember{mutableStateOf("")}
+ var editGenericField2 by remember{mutableStateOf("")}
+ var editGenericField3 by remember{mutableStateOf("")}
  var editCustomerName by remember{mutableStateOf("")}
  var editCustomerPhone by remember{mutableStateOf("")}
  var editBillingAddress by remember{mutableStateOf("")}
@@ -513,7 +517,7 @@ class MainActivity:ComponentActivity(){
          if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(role=="admin"&&page=="Customers")Button(onClick={editCustomer=row;editCustomerName=row.optString("customer_name");editCustomerPhone=row.optString("phone");editBillingAddress=row.optString("billing_address");editShippingAddress=row.optString("shipping_address");editCustomerStatus=row.optString("status").ifBlank{"active"}},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Icon(Icons.Default.Edit,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Edit")}
+          if(role=="admin"&&page in listOf("Customers","Employees","Tasks & Work","Complaints"))Button(onClick={if(page=="Customers"){editCustomer=row;editCustomerName=row.optString("customer_name");editCustomerPhone=row.optString("phone");editBillingAddress=row.optString("billing_address");editShippingAddress=row.optString("shipping_address");editCustomerStatus=row.optString("status").ifBlank{"active"})}else{editGenericRecord=row;editGenericField1=when(page){"Employees"->row.optString("full_name");"Tasks & Work"->row.optString("title");else->row.optString("subject")};editGenericField2=when(page){"Employees"->row.optString("designation");"Tasks & Work"->row.optString("description");else->row.optString("description")};editGenericField3=when(page){"Employees"->row.optString("employment_status");else->row.optString("status")}},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Icon(Icons.Default.Edit,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Edit")}
          }
          if(page=="Complaints"||page=="My Complaints"){
           val tracking=row.optString("tracking_number")
@@ -672,6 +676,30 @@ class MainActivity:ComponentActivity(){
     }
    }){Text("Approve report")}
   },dismissButton={TextButton(onClick={selectedReview=null}){Text("Cancel")}})
+ }
+ if(editGenericRecord!=null){
+  val record=editGenericRecord!!
+  val table=when(page){"Employees"->"employees";"Tasks & Work"->"tasks";else->"grievances"}
+  val field1=when(page){"Employees"->"full_name";"Tasks & Work"->"title";else->"subject"}
+  val field2=if(page=="Employees")"designation" else "description"
+  val field3=if(page=="Employees")"employment_status" else "status"
+  AlertDialog(onDismissRequest={editGenericRecord=null},title={Text("Edit "+page.removeSuffix("s"),color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    OutlinedTextField(editGenericField1,{editGenericField1=it},label={Text(when(page){"Employees"->"Employee name";"Tasks & Work"->"Task title";else->"Complaint subject"})},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editGenericField2,{editGenericField2=it},label={Text(if(page=="Employees")"Designation" else "Description")},minLines=if(page=="Employees")1 else 2,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editGenericField3,{editGenericField3=it},label={Text(if(page=="Employees")"Employment status" else "Status")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Text("Use a valid status already supported by your company workflow.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+   }
+  },confirmButton={TextButton(enabled=!loading&&editGenericField1.isNotBlank(),onClick={
+   val s=session?:return@TextButton
+   loading=true;error=""
+   scope.launch{try{
+    api.updateRecord(table,record.getString("id"),JSONObject().put(field1,editGenericField1.trim()).put(field2,editGenericField2.trim()).put(field3,editGenericField3.trim()),s)
+    editGenericRecord=null;notice=page.removeSuffix("s")+" updated.";rows=api.loadWorkspace(s,page,role)
+   }catch(e:Exception){error=e.message?: "Record update failed."}
+    loading=false
+   }
+  }){Text("Save changes")}},dismissButton={TextButton(onClick={editGenericRecord=null}){Text("Cancel")}})
  }
  if(selectedRecord!=null){
   val record=selectedRecord!!
