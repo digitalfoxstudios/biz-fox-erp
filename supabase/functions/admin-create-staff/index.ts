@@ -13,25 +13,30 @@ Deno.serve(async(req:Request)=>{
  try{input=await req.json()}catch{return json({error:"Invalid request."},400)}
  if(!input.organization_id||!input.employee_id)return json({error:"Employee is required."},400);
  const username=String(input.username||"").trim().toLowerCase();
+ const password=String(input.password||"");
  if(!/^[a-z0-9._-]{3,32}$/.test(username))return json({error:"Username must be 3–32 characters using letters, numbers, dot, underscore or hyphen."},400);
-
+ if(password.length<10||password.length>72)return json({error:"Set a password between 10 and 72 characters."},400);
  const admin=createClient(url,service);
  const {data:member}=await admin.from("organization_members").select("role,status").eq("organization_id",input.organization_id).eq("user_id",user.id).eq("status","active").maybeSingle();
  if(!member||!["owner","admin","manager"].includes(member.role))return json({error:"Only company administrators can create staff logins."},403);
  const {data:employee,error:employeeError}=await admin.from("employees").select("id,organization_id,full_name,user_id,employment_status").eq("id",input.employee_id).eq("organization_id",input.organization_id).single();
  if(employeeError||!employee)return json({error:"Employee record not found."},404);
  if(employee.employment_status!=="active")return json({error:"Only active employees can receive a login."},400);
- const {data:existing}=await admin.from("employees").select("id").ilike("staff_username",username).neq("id",employee.id).maybeSingle();
+ const {data:existing,error:existingError}=await admin.from("employees").select("id").ilike("staff_username",username).neq("id",employee.id).maybeSingle();
+ if(existingError)return json({error:"Could not verify username availability."},500);
  if(existing)return json({error:"This username is already in use."},409);
- const firstName=String(employee.full_name||"").trim().split(/\s+/)[0];
- if(!firstName)return json({error:"Employee first name is required."},400);
- const password=String(input.password||"");\n if(password.length<8||password.length>72)return json({error:"Password must be 8–72 characters."},400);
  const syntheticEmail=username+"@staff.bizfox.invalid";let uid=employee.user_id;
- if(uid){const {error}=await admin.auth.admin.updateUserById(uid,{email:syntheticEmail,email_confirm:true,password,app_metadata:{force_password_change:true},app_metadata:{force_password_change:true},user_metadata:{full_name:employee.full_name,account_type:"staff",username}});if(error)return json({error:error.message},400);}
- else{const {data,error}=await admin.auth.admin.createUser({email:syntheticEmail,email_confirm:true,password,user_metadata:{full_name:employee.full_name,account_type:"staff",username}});if(error||!data.user)return json({error:error?.message||"Could not create staff login."},400);uid=data.user.id;}
+ if(uid){
+  const {error}=await admin.auth.admin.updateUserById(uid,{email:syntheticEmail,email_confirm:true,password,app_metadata:{force_password_change:false},user_metadata:{full_name:employee.full_name,account_type:"staff",username}});
+  if(error)return json({error:error.message},400);
+ }else{
+  const {data,error}=await admin.auth.admin.createUser({email:syntheticEmail,email_confirm:true,password,app_metadata:{force_password_change:false},user_metadata:{full_name:employee.full_name,account_type:"staff",username}});
+  if(error||!data.user)return json({error:error?.message||"Could not create staff login."},400);
+  uid=data.user.id;
+ }
  const {error:linkError}=await admin.from("employees").update({user_id:uid,staff_username:username}).eq("id",employee.id).eq("organization_id",input.organization_id);
  if(linkError)return json({error:"Login created but employee linking failed: "+linkError.message},500);
  const {error:memberError}=await admin.from("organization_members").upsert({organization_id:input.organization_id,user_id:uid,role:"staff",status:"active"},{onConflict:"organization_id,user_id"});
  if(memberError)return json({error:"Login created but staff permissions could not be linked: "+memberError.message},500);
- return json({success:true,username,temporary_password:password,message:"Staff username and temporary password generated. The employee must change it at first sign-in."});
+ return json({success:true,username,message:"Staff login created successfully."});
 });
