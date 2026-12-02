@@ -145,6 +145,18 @@ class MainActivity:ComponentActivity(){
  var profileAvatarUrl by remember{mutableStateOf("")}
  var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
  var showProfilePanel by remember{mutableStateOf(false)}
+ var expenseTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var expenseType by remember{mutableStateOf("travel")}
+ var expenseDescription by remember{mutableStateOf("")}
+ var expenseAmount by remember{mutableStateOf("")}
+ var expenseVendor by remember{mutableStateOf("")}
+ var expenseQuantity by remember{mutableStateOf("")}
+ var expenseUnit by remember{mutableStateOf("")}
+ var expenseTravelMode by remember{mutableStateOf("Two-wheeler")}
+ var expenseFrom by remember{mutableStateOf("")}
+ var expenseTo by remember{mutableStateOf("")}
+ var expenseDistance by remember{mutableStateOf("")}
+ var dateFormatMenu by remember{mutableStateOf(false)}
  var siteRows by remember{mutableStateOf(listOf<JSONObject>())}
  var selectedSiteId by remember{mutableStateOf("")}
  var siteName by remember{mutableStateOf("")}
@@ -157,6 +169,7 @@ class MainActivity:ComponentActivity(){
  var siteLocationStatus by remember{mutableStateOf("")}
  var siteNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
+ var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
  val scope= rememberCoroutineScope()
  fun captureSiteLocation(){
   try{
@@ -338,7 +351,7 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses")
    "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
@@ -648,7 +661,11 @@ class MainActivity:ComponentActivity(){
        OutlinedButton(onClick={page="Profile";load("Profile")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Person,null);Spacer(Modifier.width(8.dp));Text("Edit profile and photo")}
        OutlinedButton(onClick={load("Dashboard")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(8.dp));Text("Refresh workspace data")}
        OutlinedButton(onClick={try{context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}catch(e:Exception){error="Could not open Android app settings."}},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Tune,null);Spacer(Modifier.width(8.dp));Text("Manage Android app permissions")}
-       Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall);Text("Native Android application · Single-company workspace",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+       Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+        Text("DATE DISPLAY",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+        Box{OutlinedButton(onClick={dateFormatMenu=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(dateFormat);Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+         DropdownMenu(expanded=dateFormatMenu,onDismissRequest={dateFormatMenu=false}){listOf("dd MMM yyyy","dd/MM/yyyy","MM/dd/yyyy","yyyy-MM-dd").forEach{fmt->DropdownMenuItem(text={Text(fmt+"  ·  "+when(fmt){"dd/MM/yyyy"->"02/12/2026";"MM/dd/yyyy"->"12/02/2026";"yyyy-MM-dd"->"2026-12-02";else->"02 Dec 2026"})},onClick={dateFormat=fmt;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putString("date_format",fmt).apply();dateFormatMenu=false})}}
+        };Text("Native Android application · Single-company workspace",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
       }}}
      }else if(page=="Profile"){
       item{
@@ -766,6 +783,13 @@ class MainActivity:ComponentActivity(){
           if(row.optString("manager_feedback").isNotBlank())Text("Manager feedback: "+row.optString("manager_feedback"),color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("report_status")=="pending_review")TextButton(onClick={selectedReview=row;reviewFeedback=""}){Text("Review report")}
          }
+         if(page=="Expenses"){
+          Text(row.optString("expense_type").replace("_"," ").uppercase()+" · ₹"+row.optString("amount"),color=Navy,fontWeight=FontWeight.Bold)
+          Text(row.optString("description"),color=Color(0xFF59677A))
+          if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,style=MaterialTheme.typography.labelMedium)
+          if(role=="admin"&&row.optString("status")=="pending_review"){Row{TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()),s);notice="Expense approved.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Approve")}TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),s);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}}}
+         }
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
           Text("Paid ₹%.2f · Balance ₹%.2f".format(paid,balance),color=Color.Gray,modifier=Modifier.padding(top=5.dp))
@@ -785,6 +809,7 @@ class MainActivity:ComponentActivity(){
          }
          if(page=="Complaints"&&role=="staff"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=true}){Text("Submit completion report")}
+          TextButton(onClick={expenseTarget=row;expenseType="travel";expenseDescription="";expenseAmount="";expenseVendor="";expenseQuantity="";expenseUnit="";expenseTravelMode="Two-wheeler";expenseFrom="";expenseTo="";expenseDistance=""}){Icon(Icons.Default.ReceiptLong,null);Text("Add travel / material expense")}
          }
         }
        }
