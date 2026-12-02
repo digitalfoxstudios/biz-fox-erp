@@ -717,6 +717,30 @@ class MainActivity:ComponentActivity(){
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My complaints",Icons.Default.SupportAgent,Modifier.weight(1f)){page="My Complaints";load("My Complaints")};DashboardAction("Invoices",Icons.Default.ReceiptLong,Modifier.weight(1f)){page="Invoices";load("Invoices")}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Quotations",Icons.Default.RequestQuote,Modifier.weight(1f)){page="Quotations";load("Quotations")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
+     if(page=="Expenses"&&role=="staff")item{
+      Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
+       Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+        Text("Submit expense report",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+        Text("Choose a date range. Unsubmitted daily entries in this period will be grouped into one reimbursement report.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(expenseReportFrom,{expenseReportFrom=it},label={Text("From date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(expenseReportTo,{expenseReportTo=it},label={Text("To date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Button(enabled=!loading,onClick={
+         val s=session?:return@Button
+         scope.launch{loading=true;error="";try{
+          val from=LocalDate.parse(expenseReportFrom);val to=LocalDate.parse(expenseReportTo);if(to.isBefore(from))throw IllegalArgumentException("End date must be on or after start date.")
+          val entries=api.loadWorkspace(s,"Expenses","staff").filter{it.optString("status")=="draft"&&runCatching{val d=LocalDate.parse(it.optString("expense_date"));!d.isBefore(from)&&!d.isAfter(to)}.getOrDefault(false)}
+          if(entries.isEmpty())throw IllegalStateException("No unsubmitted expenses found in this date range.")
+          val reportId=java.util.UUID.randomUUID().toString();val org=api.organizationId(s)
+          val report=JSONObject().put("id",reportId).put("organization_id",org).put("employee_id",s.userId).put("employee_name",name).put("from_date",from.toString()).put("to_date",to.toString()).put("status","draft")
+          api.insertRecord("expense_reports",report,s)
+          entries.forEach{api.updateRecord("task_expenses",it.getString("id"),JSONObject().put("expense_report_id",reportId),s)}
+          api.updateRecord("expense_reports",reportId,JSONObject().put("status","submitted").put("submitted_at",Instant.now().toString()),s)
+          notice="Expense report submitted with "+entries.size+" entries.";load("Expenses")
+         }catch(e:Exception){error=e.message?: "Could not submit expense report."};loading=false}
+        },modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Send,null);Spacer(Modifier.width(8.dp));Text("Submit date-range report")}
+       }
+      }
+     }
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
