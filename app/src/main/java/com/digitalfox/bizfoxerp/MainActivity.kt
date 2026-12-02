@@ -365,7 +365,7 @@ class MainActivity:ComponentActivity(){
  }else{
   val menu=when(role){
    "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Attendance","Documents","Profile","Chat")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Expense Reports","Attendance","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
