@@ -35,6 +35,8 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -795,7 +797,12 @@ class MainActivity:ComponentActivity(){
           val receiptPaths=row.optJSONArray("receipt_paths")?:JSONArray();if(receiptPaths.length()>0)TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl("task-expenses",receiptPaths.getString(0),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){error=e.message?: "Could not open receipt."}}}){Icon(Icons.Default.Receipt,null);Text("View receipt")}
           if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,style=MaterialTheme.typography.labelMedium)
-          if(role=="admin"&&row.optString("status")=="pending_review"){Row{TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()),s);notice="Expense approved.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Approve")}TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),s);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}}}
+          if(role=="admin"&&row.optString("status")=="pending_review"){
+           Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            TextButton(onClick={val currentSession=session;if(currentSession!=null)scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",currentSession.userId).put("reviewed_at",Instant.now().toString()),currentSession);notice="Expense approved.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Approve")}
+            TextButton(onClick={val currentSession=session;if(currentSession!=null)scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",currentSession.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),currentSession);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}
+           }
+          }
          }
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
