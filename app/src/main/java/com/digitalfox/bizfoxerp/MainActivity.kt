@@ -781,6 +781,29 @@ class MainActivity:ComponentActivity(){
           Column(Modifier.weight(1f)){Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium);Text(page.uppercase(),color=when(page){"Customers"->Orange;"Employees"->Teal;"Invoices"->Teal;"Quotations"->Orange;else->Blue},style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
          }
          if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
+         if(page in listOf("Tasks & Work","My Tasks","Complaints","My Complaints")){
+          val customerName=row.optString("_customer_name").ifBlank{row.optString("applicant_name").takeUnless{it=="null"}.orEmpty()}.ifBlank{"Customer details unavailable"}
+          val customerPhone=row.optString("_customer_phone").ifBlank{row.optString("contact").takeUnless{it=="null"}.orEmpty()}
+          val siteName=row.optString("_site_name")
+          val siteAddress=row.optString("_site_address").ifBlank{row.optString("site_address").takeUnless{it=="null"}.orEmpty()}
+          val siteContact=row.optString("_site_contact_name").ifBlank{row.optString("site_contact_name").takeUnless{it=="null"}.orEmpty()}
+          val sitePhone=row.optString("_site_contact_phone").ifBlank{row.optString("site_contact_phone").takeUnless{it=="null"}.orEmpty()}
+          Column(Modifier.fillMaxWidth().padding(top=10.dp).background(Color(0xFFF3F6FB),RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+           Text("CUSTOMER",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
+           Text(customerName,color=Navy,fontWeight=FontWeight.SemiBold)
+           if(row.optString("_customer_code").isNotBlank())Text("Customer ID: "+row.optString("_customer_code"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+           if(customerPhone.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text("Customer phone: "+customerPhone,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall);Spacer(Modifier.weight(1f));TextButton(onClick={context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(customerPhone))))}){Icon(Icons.Default.Call,null);Text("Call")}}
+           if(siteName.isNotBlank()||siteAddress.isNotBlank()){
+            Divider(color=Color(0xFFDCE4EF))
+            Text("WORK SITE"+if(siteName.isNotBlank())" · "+siteName else "",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
+            if(siteAddress.isNotBlank())Text(siteAddress,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall)
+            if(siteContact.isNotBlank())Text("Site contact: "+siteContact,color=Navy,style=MaterialTheme.typography.bodySmall)
+            if(sitePhone.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text("Site mobile: "+sitePhone,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall);Spacer(Modifier.weight(1f));TextButton(onClick={context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(sitePhone))))}){Icon(Icons.Default.Call,null);Text("Call")}}
+           }
+           if(row.optString("_customer_name").isBlank()&&row.optString("applicant_name").isBlank())Text("Link this task to a customer to show the customer name here.",color=Orange,style=MaterialTheme.typography.bodySmall)
+          }
+         }
+
          if(page=="Attendance"){
           Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Date: "+displayBizDate(row.optString("attendance_date"),dateFormat)+" · "+row.optString("status").replace("_"," ").uppercase(),color=Navy,fontWeight=FontWeight.SemiBold)
