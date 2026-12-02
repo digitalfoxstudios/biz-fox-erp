@@ -798,11 +798,11 @@ class MainActivity:ComponentActivity(){
           }
          }
          if(page=="Salary Management"){
-          Text("Monthly fixed salary: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("basic_salary")+row.optDouble("hra")+row.optDouble("allowances")),color=Navy,fontWeight=FontWeight.Bold)
-          Text("Basic ₹"+row.optString("basic_salary")+" · HRA ₹"+row.optString("hra")+" · Allowances ₹"+row.optString("allowances"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Monthly fixed salary: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("base_salary")+row.optDouble("hra")+row.optDouble("other_allowances")),color=Navy,fontWeight=FontWeight.Bold)
+          Text("Basic ₹"+row.optString("base_salary")+" · HRA ₹"+row.optString("hra")+" · Allowances ₹"+row.optString("other_allowances"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-           TextButton(onClick={salaryTarget=row;salaryBasic=row.optString("basic_salary","0");salaryHra=row.optString("hra","0");salaryAllowances=row.optString("allowances","0");salaryFixedDeductions=row.optString("fixed_deductions","0")}){Text("Edit salary")}
-           TextButton(onClick={salaryGenerateTarget=row;salaryMonth=LocalDate.now().withDayOfMonth(1).toString();salaryWorkingDays="26";salaryPayableDays="26";salaryIncentive="0";salaryDeduction=row.optString("fixed_deductions","0")}){Text("Generate payroll")}
+           TextButton(onClick={salaryTarget=row;salaryBasic=row.optString("base_salary","0");salaryHra=row.optString("hra","0");salaryAllowances=row.optString("other_allowances","0");salaryFixedDeductions=row.optString("default_deductions","0")}){Text("Edit salary")}
+           TextButton(onClick={salaryGenerateTarget=row;salaryMonth=LocalDate.now().withDayOfMonth(1).toString();salaryWorkingDays=row.optString("standard_working_days","26");salaryPayableDays=salaryWorkingDays;salaryPaidLeaveDays="0";salaryIncentive="0";salaryDeduction=row.optString("default_deductions","0")}){Text("Generate payroll")}
           }
          }
          if(page=="Salary"||page=="Salary Payments"){
@@ -821,7 +821,7 @@ class MainActivity:ComponentActivity(){
          }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(page=="Employees"&&role=="admin")TextButton(onClick={scope.launch{try{val s=session?:return@launch;val existing=api.loadWorkspace(s,"Salary Management","admin").firstOrNull{it.optString("employee_id")==row.optString("id")};salaryTarget=existing?:JSONObject().put("employee_id",row.optString("id"));salaryBasic=salaryTarget!!.optString("basic_salary","0");salaryHra=salaryTarget!!.optString("hra","0");salaryAllowances=salaryTarget!!.optString("allowances","0");salaryFixedDeductions=salaryTarget!!.optString("fixed_deductions","0")}catch(e:Exception){error=e.message?: "Could not load salary profile."}}}){Icon(Icons.Default.Payments,null);Text("Manage salary")}
+          if(page=="Employees"&&role=="admin")TextButton(onClick={scope.launch{try{val s=session?:return@launch;val existing=api.loadWorkspace(s,"Salary Management","admin").firstOrNull{it.optString("employee_id")==row.optString("id")};salaryTarget=existing?:JSONObject().put("employee_id",row.optString("id"));salaryBasic=salaryTarget!!.optString("base_salary","0");salaryHra=salaryTarget!!.optString("hra","0");salaryAllowances=salaryTarget!!.optString("other_allowances","0");salaryFixedDeductions=salaryTarget!!.optString("default_deductions","0")}catch(e:Exception){error=e.message?: "Could not load salary profile."}}}){Icon(Icons.Default.Payments,null);Text("Manage salary")}
          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
            OutlinedButton(onClick={
             val lat=row.optString("latitude");val lon=row.optString("longitude")
@@ -1132,7 +1132,7 @@ class MainActivity:ComponentActivity(){
     Text("Gross monthly: ₹"+String.format(java.util.Locale.US,"%.2f",(salaryBasic.toDoubleOrNull()?:0.0)+(salaryHra.toDoubleOrNull()?:0.0)+(salaryAllowances.toDoubleOrNull()?:0.0)),color=Navy,fontWeight=FontWeight.Bold)
    }
   },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{
-   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",target.optString("employee_id").ifBlank{target.optString("id")}).put("basic_salary",salaryBasic.toDouble()).put("hra",salaryHra.toDouble()).put("allowances",salaryAllowances.toDouble()).put("fixed_deductions",salaryFixedDeductions.toDouble()).put("effective_from",LocalDate.now().toString()).put("active",true).put("created_by",s.userId)
+   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",target.optString("employee_id").ifBlank{target.optString("id")}).put("base_salary",salaryBasic.toDouble()).put("hra",salaryHra.toDouble()).put("other_allowances",salaryAllowances.toDouble()).put("default_deductions",salaryFixedDeductions.toDouble()).put("effective_from",LocalDate.now().toString()).put("is_active",true).put("pay_basis","monthly").put("standard_working_days",salaryWorkingDays.toDouble()).put("created_by",s.userId)
    if(target.has("employee_id"))api.updateRecord("employee_salary_profiles",target.getString("id"),payload,s) else api.insertRecord("employee_salary_profiles",payload,s)
    salaryTarget=null;notice="Salary structure saved.";load("Salary Management")
   }catch(e:Exception){error=e.message?: "Could not save salary structure."};loading=false}}){Text("Save salary")}},dismissButton={TextButton(onClick={salaryTarget=null}){Text("Cancel")}})
@@ -1141,7 +1141,7 @@ class MainActivity:ComponentActivity(){
   val profile=salaryGenerateTarget!!
   AlertDialog(onDismissRequest={salaryGenerateTarget=null},title={Text("Generate monthly payroll",color=Navy,fontWeight=FontWeight.Bold)},text={
    Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-    Text("Monthly salary: ₹"+String.format(java.util.Locale.US,"%.2f",profile.optDouble("basic_salary")+profile.optDouble("hra")+profile.optDouble("allowances")),color=Navy,fontWeight=FontWeight.Bold)
+    Text("Monthly salary: ₹"+String.format(java.util.Locale.US,"%.2f",profile.optDouble("base_salary")+profile.optDouble("hra")+profile.optDouble("other_allowances")),color=Navy,fontWeight=FontWeight.Bold)
     OutlinedTextField(salaryMonth,{salaryMonth=it},label={Text("Payroll month (YYYY-MM-01)")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(salaryWorkingDays,{salaryWorkingDays=it},label={Text("Working days in month")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(salaryPayableDays,{salaryPayableDays=it},label={Text("Payable days (attendance + paid leave)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -1163,7 +1163,7 @@ class MainActivity:ComponentActivity(){
    val month=LocalDate.parse(salaryMonth);require(month.dayOfMonth==1){"Use the first day of the payroll month."}
    val working=salaryWorkingDays.toDouble();val payable=salaryPayableDays.toDouble();require(working>0&&payable>=0&&payable<=working){"Payable days must be between zero and working days."}
    val paidLeave=salaryPaidLeaveDays.toDouble();require(paidLeave>=0&&paidLeave<=payable){"Paid leave days must be within payable days."}
-   val ratio=payable/working;val basic=profile.optDouble("basic_salary")*ratio;val hra=profile.optDouble("hra")*ratio;val allowances=profile.optDouble("allowances")*ratio;val incentive=salaryIncentive.toDouble();val deductions=salaryDeduction.toDouble();val gross=basic+hra+allowances+incentive;val net=(gross-deductions).coerceAtLeast(0.0)
+   val ratio=payable/working;val basic=profile.optDouble("base_salary")*ratio;val hra=profile.optDouble("hra")*ratio;val allowances=profile.optDouble("other_allowances")*ratio;val incentive=salaryIncentive.toDouble();val deductions=salaryDeduction.toDouble();val gross=basic+hra+allowances+incentive;val net=(gross-deductions).coerceAtLeast(0.0)
    val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",profile.getString("employee_id")).put("salary_profile_id",profile.getString("id")).put("salary_month",month.toString()).put("working_days",working).put("payable_days",payable).put("paid_leave_days",paidLeave).put("present_days",(payable-paidLeave).coerceAtLeast(0.0)).put("basic_amount",basic).put("hra_amount",hra).put("allowance_amount",allowances).put("incentive_amount",incentive).put("deduction_amount",deductions).put("gross_amount",gross).put("net_amount",net).put("status","draft").put("generated_by",s.userId)
    api.insertRecord("salary_payments",payload,s);salaryGenerateTarget=null;notice="Monthly payroll generated for approval.";load("Salary Payments")
   }catch(e:Exception){error=e.message?: "Could not generate payroll."};loading=false}}){Text("Generate payroll")}},dismissButton={TextButton(onClick={salaryGenerateTarget=null}){Text("Cancel")}})
