@@ -191,7 +191,7 @@ class NativeBizFoxApi(context:Context){
     val customerData=array("/rest/v1/customers?select=id,customer_name,customer_code,phone&organization_id=eq.$org&limit=1000",s.accessToken)
     val customerMap=HashMap<String,JSONObject>()
     for(i in 0 until customerData.length()){val x=customerData.getJSONObject(i);customerMap[x.optString("id")]=x}
-    val siteData=array("/rest/v1/customer_sites?select=id,customer_id,site_name,site_address,contact_person,contact_phone,contact_designation&organization_id=eq.$org&limit=1000",s.accessToken)
+    val siteData=array("/rest/v1/customer_sites?select=id,customer_id,site_name,site_address,contact_person,contact_phone,contact_designation,latitude,longitude&organization_id=eq.$org&limit=1000",s.accessToken)
     val siteMap=HashMap<String,JSONObject>()
     for(i in 0 until siteData.length()){val x=siteData.getJSONObject(i);siteMap[x.optString("id")]=x}
     val grievanceMap=HashMap<String,JSONObject>()
@@ -222,6 +222,8 @@ class NativeBizFoxApi(context:Context){
       record.put("_site_contact_name",site.optString("contact_person"))
       record.put("_site_contact_phone",site.optString("contact_phone"))
       record.put("_site_contact_designation",site.optString("contact_designation"))
+      record.put("_site_latitude",site.optString("latitude"))
+      record.put("_site_longitude",site.optString("longitude"))
      }
     }
    }catch(_:Exception){}
