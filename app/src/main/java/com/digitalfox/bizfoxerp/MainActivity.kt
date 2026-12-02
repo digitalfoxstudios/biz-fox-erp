@@ -1133,7 +1133,7 @@ class MainActivity:ComponentActivity(){
    }
   },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{
    val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",target.optString("employee_id").ifBlank{target.optString("id")}).put("base_salary",salaryBasic.toDouble()).put("hra",salaryHra.toDouble()).put("other_allowances",salaryAllowances.toDouble()).put("default_deductions",salaryFixedDeductions.toDouble()).put("effective_from",LocalDate.now().toString()).put("is_active",true).put("pay_basis","monthly").put("standard_working_days",salaryWorkingDays.toDouble()).put("created_by",s.userId)
-   if(target.has("employee_id"))api.updateRecord("employee_salary_profiles",target.getString("id"),payload,s) else api.insertRecord("employee_salary_profiles",payload,s)
+   if(target.has("id"))api.updateRecord("employee_salary_profiles",target.getString("id"),payload,s) else api.insertRecord("employee_salary_profiles",payload,s)
    salaryTarget=null;notice="Salary structure saved.";load("Salary Management")
   }catch(e:Exception){error=e.message?: "Could not save salary structure."};loading=false}}){Text("Save salary")}},dismissButton={TextButton(onClick={salaryTarget=null}){Text("Cancel")}})
  }
