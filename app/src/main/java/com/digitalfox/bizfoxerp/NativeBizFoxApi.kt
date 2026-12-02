@@ -228,6 +228,58 @@ class NativeBizFoxApi(context:Context){
     }
    }catch(_:Exception){}
   }
+  // Resolve foreign keys into human-readable labels for every workspace.
+  // UUIDs remain internal for database operations and are never used as display fallbacks.
+  try{
+   val employeeRows=array("/rest/v1/employees?select=id,user_id,full_name,designation,employee_code&organization_id=eq.$org&limit=1000",s.accessToken)
+   val employeeById=HashMap<String,String>()
+   val employeeByUser=HashMap<String,String>()
+   for(i in 0 until employeeRows.length()){
+    val e=employeeRows.getJSONObject(i);val n=e.optString("full_name").ifBlank{"Employee"}
+    employeeById[e.optString("id")]=n
+    employeeByUser[e.optString("user_id")]=n
+   }
+   val customers=array("/rest/v1/customers?select=id,customer_name&organization_id=eq.$org&limit=1000",s.accessToken)
+   val customerNames=HashMap<String,String>()
+   for(i in 0 until customers.length()){val x=customers.getJSONObject(i);customerNames[x.optString("id")]=x.optString("customer_name")}
+   val sites=array("/rest/v1/customer_sites?select=id,site_name,customer_id&organization_id=eq.$org&limit=1000",s.accessToken)
+   val siteNames=HashMap<String,String>()
+   for(i in 0 until sites.length()){val x=sites.getJSONObject(i);siteNames[x.optString("id")]=x.optString("site_name")}
+   val tasks=array("/rest/v1/tasks?select=id,title,customer_id,site_id&organization_id=eq.$org&limit=1000",s.accessToken)
+   val taskNames=HashMap<String,String>()
+   val taskRows=HashMap<String,JSONObject>()
+   for(i in 0 until tasks.length()){val x=tasks.getJSONObject(i);taskNames[x.optString("id")]=x.optString("title");taskRows[x.optString("id")]=x}
+   val complaints=array("/rest/v1/grievances?select=id,subject,tracking_number,customer_id,site_id,applicant_name&organization_id=eq.$org&limit=1000",s.accessToken)
+   val complaintNames=HashMap<String,String>()
+   val complaintRows=HashMap<String,JSONObject>()
+   for(i in 0 until complaints.length()){val x=complaints.getJSONObject(i);complaintNames[x.optString("id")]=x.optString("subject");complaintRows[x.optString("id")]=x}
+   for(record in records){
+    val employeeId=record.optString("employee_id")
+    if(employeeId.isNotBlank())record.put("_employee_name",employeeById[employeeId]?:record.optString("employee_name").ifBlank{"Employee name unavailable"})
+    val submitter=record.optString("submitted_by")
+    if(submitter.isNotBlank())record.put("_submitted_by_name",employeeByUser[submitter]?:record.optString("employee_name").ifBlank{"Employee name unavailable"})
+    val customerId=record.optString("customer_id")
+    if(customerId.isNotBlank())record.put("_customer_name",customerNames[customerId]?:record.optString("_customer_name").ifBlank{"Customer name unavailable"})
+    val siteId=record.optString("site_id")
+    if(siteId.isNotBlank())record.put("_site_name",siteNames[siteId]?:record.optString("_site_name").ifBlank{"Worksite name unavailable"})
+    val taskId=record.optString("task_id")
+    val task=taskRows[taskId]
+    if(taskId.isNotBlank()){
+     record.put("_task_name",taskNames[taskId]?:record.optString("_task_name").ifBlank{"Task details unavailable"})
+     if(record.optString("_customer_name").isBlank()&&task!=null)record.put("_customer_name",customerNames[task.optString("customer_id")]?:"Customer name unavailable")
+     if(record.optString("_site_name").isBlank()&&task!=null)record.put("_site_name",siteNames[task.optString("site_id")]?:"")
+    }
+    val grievanceId=record.optString("grievance_id")
+    val grievance=complaintRows[grievanceId]
+    if(grievanceId.isNotBlank()){
+     record.put("_complaint_name",complaintNames[grievanceId]?: "Complaint details unavailable")
+     if(record.optString("_customer_name").isBlank()&&grievance!=null)record.put("_customer_name",customerNames[grievance.optString("customer_id")]?:grievance.optString("applicant_name"))
+     if(record.optString("_site_name").isBlank()&&grievance!=null)record.put("_site_name",siteNames[grievance.optString("site_id")]?:"")
+    }
+    val assigned=record.optString("assigned_to")
+    if(assigned.isNotBlank())record.put("_assigned_to_name",employeeByUser[assigned]?:"Employee name unavailable")
+   }
+  }catch(_:Exception){}
   // assigned_to stores the authenticated user's UUID, not an employee display name.
   // Resolve it through the organization-scoped employee directory for manager views.
   if(role=="admin" && page in listOf("Tasks & Work","Complaints")){
