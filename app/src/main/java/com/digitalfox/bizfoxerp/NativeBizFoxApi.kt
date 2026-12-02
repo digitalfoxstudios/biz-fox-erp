@@ -208,6 +208,17 @@ class NativeBizFoxApi(context:Context){
     for(record in records)if(record.optString("assigned_to").isNotBlank())record.put("_assigned_to_name","Employee name unavailable")
    }
   }
+  if(role=="admin" && page in listOf("Attendance","Leave Requests","Salary Management","Salary")){
+   try{
+    val directory=array("/rest/v1/employees?select=id,full_name,employee_code&organization_id=eq.$org&limit=500",s.accessToken)
+    val names=HashMap<String,String>()
+    for(i in 0 until directory.length()){
+     val employee=directory.getJSONObject(i);val id=employee.optString("id")
+     if(id.isNotBlank()){val n=employee.optString("full_name").ifBlank{"Employee"};val code=employee.optString("employee_code");names[id]=if(code.isBlank())n else "$n ($code)"}
+    }
+    for(record in records){val id=record.optString("employee_id");if(id.isNotBlank())record.put("_employee_name",names[id]?: "Employee profile not found")}
+   }catch(_:Exception){}
+  }
   return records
  }
 
