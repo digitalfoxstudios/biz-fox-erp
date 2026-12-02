@@ -159,6 +159,7 @@ class MainActivity:ComponentActivity(){
  var expenseFrom by remember{mutableStateOf("")}
  var expenseTo by remember{mutableStateOf("")}
  var expenseDistance by remember{mutableStateOf("")}
+ var expenseReceipt by remember{mutableStateOf<ByteArray?>(null)}
  var dateFormatMenu by remember{mutableStateOf(false)}
  var siteRows by remember{mutableStateOf(listOf<JSONObject>())}
  var selectedSiteId by remember{mutableStateOf("")}
@@ -220,6 +221,7 @@ class MainActivity:ComponentActivity(){
  val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->
   if(uri!=null){try{reportPhoto=context.contentResolver.openInputStream(uri)?.use{it.readBytes()};error=""}catch(e:Exception){error="Could not read selected image."}}
  }
+ val expenseReceiptPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->if(uri!=null){try{val bytes=context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Could not read receipt.");if(bytes.size>10*1024*1024)throw IllegalStateException("Receipt must be 10 MB or smaller.");expenseReceipt=bytes}catch(e:Exception){error=e.message?: "Could not select receipt."}}}
  val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap:Bitmap?->
   if(bitmap!=null){val stream=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,88,stream);reportPhoto=stream.toByteArray();error=""}
  }
@@ -980,6 +982,7 @@ class MainActivity:ComponentActivity(){
     }
     OutlinedTextField(expenseDescription,{expenseDescription=it},label={Text("Expense details")},minLines=2,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(expenseAmount,{expenseAmount=it},label={Text("Amount (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+    OutlinedButton(onClick={expenseReceiptPicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.AttachFile,null);Spacer(Modifier.width(8.dp));Text(if(expenseReceipt==null)"Attach receipt photo (optional)" else "Receipt attached · Change photo")}
     Text("Your claim will be sent to the manager for review.",color=Teal,style=MaterialTheme.typography.bodySmall)
    }
   },confirmButton={TextButton(enabled=!loading&&expenseDescription.isNotBlank()&&(expenseAmount.toDoubleOrNull()?:0.0)>0,onClick={
@@ -988,7 +991,7 @@ class MainActivity:ComponentActivity(){
    scope.launch{try{
     val org=api.organizationId(s)
     val payload=JSONObject().put("organization_id",org).put("task_id",JSONObject.NULL).put("grievance_id",complaint.getString("id")).put("submitted_by",s.userId).put("expense_date",LocalDate.now().toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("status","pending_review")
-    api.insertRecord("task_expenses",payload,s);expenseTarget=null;notice="Expense submitted for manager approval.";load("Complaints")
+    val inserted=api.insertRecord("task_expenses",payload,s);if(inserted.length()==0)throw IllegalStateException("Expense claim was not saved.");val expenseId=inserted.getJSONObject(0).getString("id");val receipt=expenseReceipt;if(receipt!=null){val path=org+"/expenses/"+expenseId+"/"+s.userId+"/receipt.jpg";api.uploadImage("task-expenses",path,receipt,s);api.updateRecord("task_expenses",expenseId,JSONObject().put("receipt_paths",JSONArray().put(path)),s)};expenseTarget=null;expenseReceipt=null;notice="Expense submitted for manager approval.";load("Complaints")
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
