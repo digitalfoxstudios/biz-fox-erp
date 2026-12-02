@@ -139,6 +139,7 @@ class NativeBizFoxApi(context:Context){
    "Employees"->"/rest/v1/employees?select=id,employee_code,full_name,designation,employment_status,user_id&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Customers"->"/rest/v1/customers?select=id,user_id,customer_code,customer_name,phone,status,billing_address,shipping_address&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Attendance"->"/rest/v1/attendance_records?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=attendance_date.desc&limit=100"
+   "Expenses"->"/rest/v1/task_expenses?select=*&organization_id=eq.$org"+(if(role=="staff")"&submitted_by=eq.${s.userId}" else "")+"&order=expense_date.desc&limit=200"
    "Quotations"->"/rest/v1/quotations?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Invoices"->"/rest/v1/invoices?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "My Reports"->"/rest/v1/task_reports?select=*&organization_id=eq.$org&submitted_by=eq.${s.userId}&order=created_at.desc&limit=100"
@@ -336,6 +337,7 @@ class NativeBizFoxApi(context:Context){
  suspend fun updateRecord(table:String,id:String,payload:JSONObject,s:NativeSession):JSONArray{
   return requestArray("PATCH","/rest/v1/$table?id=eq.$id",payload,s.accessToken)
  }
+ suspend fun deleteRecord(table:String,id:String,s:NativeSession){request("DELETE","/rest/v1/$table?id=eq.$id",null,s.accessToken)}
 
  private suspend fun array(path:String,token:String)=requestArray("GET",path,null,token)
  private suspend fun requestArray(method:String,path:String,body:JSONObject?,token:String):JSONArray{
