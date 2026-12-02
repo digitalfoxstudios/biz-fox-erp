@@ -981,7 +981,6 @@ class MainActivity:ComponentActivity(){
     }
 
     if(role=="admin"&&page=="Attendance"){
-     item{
       Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Manual attendance entry",color=Navy,fontWeight=FontWeight.Bold)
@@ -997,9 +996,8 @@ class MainActivity:ComponentActivity(){
         Button(enabled=!loading&&attendanceEmployeeId.isNotBlank(),onClick={val s=session?:return@Button;scope.launch{loading=true;try{val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",attendanceEmployeeId).put("attendance_date",LocalDate.parse(attendanceDate).toString()).put("status",attendanceStatus).put("recorded_by",s.userId).put("remarks","Manually recorded by admin");val existing=rows.firstOrNull{it.optString("employee_id")==attendanceEmployeeId&&it.optString("attendance_date")==attendanceDate};if(existing!=null)api.updateRecord("attendance_records",existing.getString("id"),JSONObject().put("status",attendanceStatus).put("remarks","Manually updated by admin").put("updated_at",Instant.now().toString()),s) else api.insertRecord("attendance_records",payload,s);notice="Attendance saved.";load("Attendance")}catch(e:Exception){error=e.message?: "Could not save attendance."};loading=false}},modifier=Modifier.fillMaxWidth()){Text("Save attendance")}
        }
       }
-     }
     }
-    if(page=="Leave Requests"&&role=="staff")item{
+    if(page=="Leave Requests"&&role=="staff"){
      Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
       Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
        Text("Apply for leave",color=Navy,fontWeight=FontWeight.Bold)
@@ -1012,9 +1010,8 @@ class MainActivity:ComponentActivity(){
        OutlinedTextField(leaveReason,{leaveReason=it},label={Text("Reason")},modifier=Modifier.fillMaxWidth(),minLines=2)
        Button(enabled=!loading&&leaveReason.isNotBlank(),onClick={val s=session?:return@Button;scope.launch{loading=true;try{val start=LocalDate.parse(leaveStartDate);val end=LocalDate.parse(leaveEndDate);require(!end.isBefore(start)){"End date must be on or after start date."};val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",api.employeeId(s)).put("leave_type",leaveType).put("start_date",start.toString()).put("end_date",end.toString()).put("reason",leaveReason.trim()).put("status","pending");api.insertRecord("leave_requests",payload,s);leaveReason="";notice="Leave request submitted.";load("Leave Requests")}catch(e:Exception){error=e.message?: "Could not submit leave request."};loading=false}},modifier=Modifier.fillMaxWidth()){Text("Submit leave request")}
       }
-     }
     }
-    if(page=="Salary Management"&&role=="admin")item{
+    if(page=="Salary Management"&&role=="admin"){
      Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF4E8)),shape=RoundedCornerShape(16.dp)){
       Text("Configure fixed monthly salary from each employee record. Generate monthly payroll after reviewing attendance and approved leave.",Modifier.padding(16.dp),color=Navy)
      }
