@@ -779,6 +779,37 @@ class MainActivity:ComponentActivity(){
           Column(Modifier.weight(1f)){Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium);Text(page.uppercase(),color=when(page){"Customers"->Orange;"Employees"->Teal;"Invoices"->Teal;"Quotations"->Orange;else->Blue},style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
          }
          if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
+         if(page=="Attendance"){
+          Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Date: "+displayBizDate(row.optString("attendance_date"),dateFormat)+" · "+row.optString("status").replace("_"," ").uppercase(),color=Navy,fontWeight=FontWeight.SemiBold)
+          Text("In: "+row.optString("check_in").ifBlank{"—"}+"   Out: "+row.optString("check_out").ifBlank{"—"},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          if(role=="admin")TextButton(onClick={attendanceEditTarget=row;attendanceStatus=row.optString("status").ifBlank{"present"}}){Text("Correct attendance")}
+         }
+         if(page=="Leave Requests"){
+          Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text(row.optString("leave_type")+" · "+displayBizDate(row.optString("start_date"),dateFormat)+" to "+displayBizDate(row.optString("end_date"),dateFormat),color=Navy,fontWeight=FontWeight.SemiBold)
+          Text(row.optString("reason"),color=Color.Gray)
+          Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,fontWeight=FontWeight.Bold)
+          if(role=="admin"&&row.optString("status")=="pending")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+           TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("leave_requests",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()),s);notice="Leave approved.";load("Leave Requests")}catch(e:Exception){error=e.message?: "Could not approve leave."}}}){Text("Approve")}
+           TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("leave_requests",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()),s);notice="Leave rejected.";load("Leave Requests")}catch(e:Exception){error=e.message?: "Could not reject leave."}}}){Text("Reject")}
+          }
+         }
+         if(page=="Salary Management"){
+          Text("Monthly fixed salary: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("basic_salary")+row.optDouble("hra")+row.optDouble("allowances")),color=Navy,fontWeight=FontWeight.Bold)
+          Text("Basic ₹"+row.optString("basic_salary")+" · HRA ₹"+row.optString("hra")+" · Allowances ₹"+row.optString("allowances"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+           TextButton(onClick={salaryTarget=row;salaryBasic=row.optString("basic_salary","0");salaryHra=row.optString("hra","0");salaryAllowances=row.optString("allowances","0");salaryFixedDeductions=row.optString("fixed_deductions","0")}){Text("Edit salary")}
+           TextButton(onClick={salaryGenerateTarget=row;salaryMonth=LocalDate.now().withDayOfMonth(1).toString();salaryWorkingDays="26";salaryPayableDays="26";salaryIncentive="0";salaryDeduction=row.optString("fixed_deductions","0")}){Text("Generate payroll")}
+          }
+         }
+         if(page=="Salary"){
+          Text("Salary period: "+displayBizDate(row.optString("salary_month"),"MMM yyyy"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Net payable: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("net_amount")),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+          Text("Gross ₹"+row.optString("gross_amount")+" · Deductions ₹"+row.optString("deduction_amount"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
+          if(row.optString("status")=="paid")Text("Paid "+row.optString("payment_date")+" via "+row.optString("payment_method")+" · "+row.optString("payment_reference"),color=Teal,style=MaterialTheme.typography.bodySmall)
+         }
          if(page=="Work Sites"){
           val contact=row.optString("contact_person");val phone=row.optString("contact_phone");val designation=row.optString("contact_designation")
           if(contact.isNotBlank())Text("Site contact: "+contact+(if(designation.isNotBlank())" · "+designation else ""),color=Teal,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=5.dp))
@@ -786,7 +817,8 @@ class MainActivity:ComponentActivity(){
          }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
+          if(page=="Employees"&&role=="admin")TextButton(onClick={salaryTarget=JSONObject().put("employee_id",row.optString("id")).put("organization_id",api.organizationId(session!!));salaryBasic="0";salaryHra="0";salaryAllowances="0";salaryFixedDeductions="0"}){Icon(Icons.Default.Payments,null);Text("Set salary")}
+         if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
            OutlinedButton(onClick={
             val lat=row.optString("latitude");val lon=row.optString("longitude")
             val uri=if(lat.isNotBlank()&&lon.isNotBlank())Uri.parse("geo:$lat,$lon?q=$lat,$lon("+Uri.encode(row.optString("site_name"))+")") else Uri.parse("geo:0,0?q="+Uri.encode(row.optString("site_address")))
