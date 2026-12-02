@@ -210,6 +210,7 @@ class MainActivity:ComponentActivity(){
  var siteNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
  var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
+ var notificationsEnabled by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled",true))}
  val scope= rememberCoroutineScope()
  fun captureSiteLocation(){
   try{
@@ -246,6 +247,7 @@ class MainActivity:ComponentActivity(){
   if(permissions[Manifest.permission.ACCESS_FINE_LOCATION]==true||permissions[Manifest.permission.ACCESS_COARSE_LOCATION]==true)captureSiteLocation()
   else siteLocationStatus="Location permission was not granted. You can still enter the address manually."
  }
+ val notificationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(!granted){notificationsEnabled=false;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled",false).apply();error="Android notification permission was not granted."}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
   val pending=pendingPdf
   if(uri!=null&&pending!=null){
@@ -461,7 +463,7 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      Spacer(Modifier.height(14.dp))
-     Text("Biz FOX ERP  ·  v2.0.7",modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+     Text("Biz FOX ERP  ·  v"+BuildConfig.VERSION_NAME,modifier=Modifier.align(Alignment.CenterHorizontally).padding(bottom=16.dp),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
      }
     }
    }
@@ -745,7 +747,9 @@ class MainActivity:ComponentActivity(){
        OutlinedButton(onClick={page="Profile";load("Profile")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Person,null);Spacer(Modifier.width(8.dp));Text("Edit profile and photo")}
        OutlinedButton(onClick={load("Dashboard")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(8.dp));Text("Refresh workspace data")}
        OutlinedButton(onClick={try{context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}catch(e:Exception){error="Could not open Android app settings."}},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Tune,null);Spacer(Modifier.width(8.dp));Text("Manage Android app permissions")}
-       Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+       Divider();Text("PREFERENCES",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Device notifications",color=Navy,fontWeight=FontWeight.SemiBold);Text("Assigned work, messages and important updates",color=Color.Gray,style=MaterialTheme.typography.bodySmall)};Switch(checked=notificationsEnabled,onCheckedChange={enabled->notificationsEnabled=enabled;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled",enabled).apply();if(enabled&&android.os.Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)})}
+     Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
         Text("DATE DISPLAY",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
         Box{OutlinedButton(onClick={dateFormatMenu=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(dateFormat);Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
          DropdownMenu(expanded=dateFormatMenu,onDismissRequest={dateFormatMenu=false}){listOf("dd MMM yyyy","dd/MM/yyyy","MM/dd/yyyy","yyyy-MM-dd").forEach{fmt->DropdownMenuItem(text={Text(fmt+"  ·  "+when(fmt){"dd/MM/yyyy"->"02/12/2026";"MM/dd/yyyy"->"12/02/2026";"yyyy-MM-dd"->"2026-12-02";else->"02 Dec 2026"})},onClick={dateFormat=fmt;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putString("date_format",fmt).apply();dateFormatMenu=false})}}
