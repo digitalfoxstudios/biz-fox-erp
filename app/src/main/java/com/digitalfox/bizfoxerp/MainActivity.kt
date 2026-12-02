@@ -158,6 +158,7 @@ class MainActivity:ComponentActivity(){
  var expenseFilterReportId by remember{mutableStateOf("")}
  var deleteTarget by remember{mutableStateOf<JSONObject?>(null)}
  var deleteTable by remember{mutableStateOf("")}
+ var expenseEntryDate by remember{mutableStateOf(LocalDate.now().toString())}
  var expenseType by remember{mutableStateOf("travel")}
  var expenseDescription by remember{mutableStateOf("")}
  var expenseAmount by remember{mutableStateOf("")}
@@ -1038,6 +1039,7 @@ class MainActivity:ComponentActivity(){
   AlertDialog(onDismissRequest={expenseTarget=null},title={Text("Daily assignment expense",color=Navy,fontWeight=FontWeight.Bold)},text={
    Column(Modifier.heightIn(max=520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
     Text(assignmentLabel,color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(expenseEntryDate,{expenseEntryDate=it},label={Text("Expense date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=expenseType=="travel",onClick={expenseType="travel"},label={Text("Travel")});FilterChip(selected=expenseType=="material",onClick={expenseType="material"},label={Text("Material")})}
     if(expenseType=="travel"){
      OutlinedTextField(expenseTravelMode,{expenseTravelMode=it},label={Text("Travel mode")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -1060,10 +1062,10 @@ class MainActivity:ComponentActivity(){
    scope.launch{try{
     val org=api.organizationId(s)
     val expenseId=java.util.UUID.randomUUID().toString();val receipt=expenseReceipt;val receiptPath=if(receipt!=null)org+"/expenses/"+expenseId+"/"+s.userId+"/receipt.jpg" else null
-    val payload=JSONObject().put("id",expenseId).put("organization_id",org).put("task_id",if(expenseIsComplaint)JSONObject.NULL else assignment.getString("id")).put("grievance_id",if(expenseIsComplaint)assignment.getString("id") else JSONObject.NULL).put("submitted_by",s.userId).put("expense_date",LocalDate.now().toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("receipt_paths",if(receiptPath==null)JSONArray() else JSONArray().put(receiptPath)).put("status","draft")
+    val payload=JSONObject().put("id",expenseId).put("organization_id",org).put("task_id",if(expenseIsComplaint)JSONObject.NULL else assignment.getString("id")).put("grievance_id",if(expenseIsComplaint)assignment.getString("id") else JSONObject.NULL).put("submitted_by",s.userId).put("expense_date",LocalDate.parse(expenseEntryDate).toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("receipt_paths",if(receiptPath==null)JSONArray() else JSONArray().put(receiptPath)).put("status","draft")
     val inserted=api.insertRecord("task_expenses",payload,s);if(inserted.length()==0)throw IllegalStateException("Expense claim was not saved.");if(receipt!=null&&receiptPath!=null)api.uploadImage("task-expenses",receiptPath,receipt,s);expenseTarget=null;expenseReceipt=null;notice="Daily expense saved. Include it in your next date-range report.";load("Expenses")
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
-  }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
+  }){Text("Save daily expense")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
  if(deleteTarget!=null){val target=deleteTarget!!;AlertDialog(onDismissRequest={deleteTarget=null},title={Text("Delete "+page.removeSuffix("s")+"?")},text={Text("This permanently deletes this "+page.removeSuffix("s").lowercase()+" record and may also remove linked records. This cannot be undone.")},confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.deleteRecord(deleteTable,target.getString("id"),s);deleteTarget=null;notice="Complaint deleted.";load("Complaints")}catch(e:Exception){error=e.message?: "Delete failed."};loading=false}}){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={deleteTarget=null}){Text("Cancel")}})}
  if(selectedRecord!=null){
