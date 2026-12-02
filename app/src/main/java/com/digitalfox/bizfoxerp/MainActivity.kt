@@ -835,6 +835,7 @@ class MainActivity:ComponentActivity(){
           val siteName=row.optString("_site_name")
           val siteAddress=row.optString("_site_address").ifBlank{row.optString("site_address").takeUnless{it=="null"}.orEmpty()}
           val siteContact=row.optString("_site_contact_name").ifBlank{row.optString("site_contact_name").takeUnless{it=="null"}.orEmpty()}
+          val siteDesignation=row.optString("_site_contact_designation")
           val sitePhone=row.optString("_site_contact_phone").ifBlank{row.optString("site_contact_phone").takeUnless{it=="null"}.orEmpty()}
           Column(Modifier.fillMaxWidth().padding(top=10.dp).background(Color(0xFFF3F6FB),RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
            Text("CUSTOMER",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
@@ -845,8 +846,9 @@ class MainActivity:ComponentActivity(){
             Divider(color=Color(0xFFDCE4EF))
             Text("WORK SITE"+if(siteName.isNotBlank())" · "+siteName else "",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
             if(siteAddress.isNotBlank())Text(siteAddress,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall)
-            if(siteContact.isNotBlank())Text("Site contact: "+siteContact,color=Navy,style=MaterialTheme.typography.bodySmall)
+            if(siteContact.isNotBlank())Text("Site contact: "+siteContact+(if(siteDesignation.isNotBlank())" · "+siteDesignation else ""),color=Navy,style=MaterialTheme.typography.bodySmall)
             if(sitePhone.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text("Site mobile: "+sitePhone,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall);Spacer(Modifier.weight(1f));TextButton(onClick={context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(sitePhone))))}){Icon(Icons.Default.Call,null);Text("Call")}}
+            if(siteAddress.isNotBlank())TextButton(onClick={val lat=row.optString("_site_latitude");val lon=row.optString("_site_longitude");val uri=if(lat.isNotBlank()&&lon.isNotBlank()&&lat!="null"&&lon!="null")Uri.parse("geo:$lat,$lon?q=$lat,$lon("+Uri.encode(siteName)+")") else Uri.parse("geo:0,0?q="+Uri.encode(siteAddress));context.startActivity(Intent(Intent.ACTION_VIEW,uri))}){Icon(Icons.Default.Map,null);Spacer(Modifier.width(5.dp));Text("Open in Maps")}
            }
            if(row.optString("_customer_name").isBlank()&&row.optString("applicant_name").isBlank())Text("Link this task to a customer to show the customer name here.",color=Orange,style=MaterialTheme.typography.bodySmall)
           }
@@ -877,8 +879,12 @@ class MainActivity:ComponentActivity(){
           }
          }
          if(page=="Salary"||page=="Salary Payments"){
+          val salaryNet=row.optDouble("net_amount")
           Text("Salary period: "+displayBizDate(row.optString("salary_month"),"MMM yyyy"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
-          Text("Net payable: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("net_amount")),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+          Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Column(Modifier.fillMaxWidth().padding(16.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("NET SALARY",color=Color(0xFFDCE6F5),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Surface(color=if(row.optString("status")=="paid")Teal else Orange,shape=RoundedCornerShape(20.dp)){Text(row.optString("status").uppercase(),modifier=Modifier.padding(horizontal=10.dp,vertical=5.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}};Text("₹"+String.format(java.util.Locale.US,"%,.2f",salaryNet),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium);if(row.optString("status")=="paid")Text("Paid on "+displayBizDate(row.optString("payment_date"),dateFormat),color=Color(0xFFFFC58E),style=MaterialTheme.typography.bodySmall)}}
+          Text("Salary breakdown",color=Navy,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=10.dp))
+          listOf("Basic salary" to row.optDouble("basic_amount"),"HRA" to row.optDouble("hra_amount"),"Allowances" to row.optDouble("allowance_amount"),"Incentives / overtime" to row.optDouble("incentive_amount"),"Deductions" to -row.optDouble("deduction_amount")).forEach{(label,amount)->Row(Modifier.fillMaxWidth().padding(vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall);Text((if(amount<0)"−" else "")+"₹"+String.format(java.util.Locale.US,"%,.2f",kotlin.math.abs(amount)),color=if(amount<0)Orange else Navy,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.bodySmall)}}
+          Text("Net payable: ₹"+String.format(java.util.Locale.US,"%.2f",salaryNet),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
           Text("Gross ₹"+row.optString("gross_amount")+" · Deductions ₹"+row.optString("deduction_amount"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
           if(row.optString("status")=="paid")Text("Paid "+row.optString("payment_date")+" via "+row.optString("payment_method")+" · "+row.optString("payment_reference"),color=Teal,style=MaterialTheme.typography.bodySmall)
