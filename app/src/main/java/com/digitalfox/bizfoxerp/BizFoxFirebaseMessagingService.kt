@@ -17,6 +17,7 @@ class BizFoxFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        if (!getSharedPreferences("bizfox_preferences", Context.MODE_PRIVATE).getBoolean("notifications_enabled", true)) return
         val title = message.data["title"]?.take(80)?.ifBlank { null } ?: "Biz FOX ERP"
         val body = message.data["body"]?.take(350)?.ifBlank { null } ?: "You have a new update."
         val intent = Intent(this, MainActivity::class.java).apply {
