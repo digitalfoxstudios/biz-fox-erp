@@ -73,6 +73,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun BizFoxRoot(api:NativeBizFoxApi){
  var showSplash by remember{mutableStateOf(true)}
  var session by remember{mutableStateOf(api.savedSession())}
@@ -641,7 +642,7 @@ class MainActivity:ComponentActivity(){
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My reports",Icons.Default.Analytics,Modifier.weight(1f)){page="My Reports";load("My Reports")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
      }else if(page=="App settings"){
       item{Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-       Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Settings,color=Orange,modifier=Modifier.size(28.dp));Spacer(Modifier.width(10.dp));Text("App settings",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)}
+       Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Settings,null,tint=Orange,modifier=Modifier.size(28.dp));Spacer(Modifier.width(10.dp));Text("App settings",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)}
        Text("Manage this device\u2019s Biz FOX ERP access and app information.",color=Color(0xFF68778C),style=MaterialTheme.typography.bodyMedium);Divider()
        Text("ACCOUNT",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Signed in as: "+profileFullName.ifBlank{name},color=Navy,fontWeight=FontWeight.SemiBold);Text(session?.email.orEmpty(),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
        OutlinedButton(onClick={page="Profile";load("Profile")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Person,null);Spacer(Modifier.width(8.dp));Text("Edit profile and photo")}
