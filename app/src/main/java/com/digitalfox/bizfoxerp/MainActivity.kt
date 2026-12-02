@@ -1519,8 +1519,17 @@ class MainActivity:ComponentActivity(){
 
 }
 
+@Composable private fun ExpenseSummaryTile(label:String,total:Double,modifier:Modifier,tint:Color){
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=Color(0xFFF4F7FC)),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6EBF3))){
+  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Text(label,color=tint,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
+   Text("₹"+String.format(java.util.Locale.US,"%.0f",total),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+  }
+ }
+}
+
 @Composable private fun DashboardMetric(label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier){
- Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8ECF3)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
   Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){
    Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(25.dp))
    Spacer(Modifier.width(10.dp))
@@ -1529,7 +1538,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun DashboardAction(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier,onClick:()->Unit){
- Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp)){
+ Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8ECF3)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
   Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
    Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(21.dp))
    Spacer(Modifier.width(8.dp))
