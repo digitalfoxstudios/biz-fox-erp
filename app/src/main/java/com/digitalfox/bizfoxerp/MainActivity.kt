@@ -820,7 +820,7 @@ class MainActivity:ComponentActivity(){
          }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(page=="Employees"&&role=="admin")TextButton(onClick={salaryTarget=JSONObject().put("employee_id",row.optString("id")).put("organization_id",api.organizationId(session!!));salaryBasic="0";salaryHra="0";salaryAllowances="0";salaryFixedDeductions="0"}){Icon(Icons.Default.Payments,null);Text("Set salary")}
+          if(page=="Employees"&&role=="admin")TextButton(onClick={salaryTarget=JSONObject().put("employee_id",row.optString("id"));salaryBasic="0";salaryHra="0";salaryAllowances="0";salaryFixedDeductions="0"}){Icon(Icons.Default.Payments,null);Text("Set salary")}
          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
            OutlinedButton(onClick={
             val lat=row.optString("latitude");val lon=row.optString("longitude")
