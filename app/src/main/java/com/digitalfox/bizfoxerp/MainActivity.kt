@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
@@ -127,6 +128,7 @@ class MainActivity:ComponentActivity(){
  var selectedReview by remember{mutableStateOf<JSONObject?>(null)}
  var reviewFeedback by remember{mutableStateOf("")}
  var pendingPdf by remember{mutableStateOf<Pair<JSONObject,Boolean>?>(null)}
+ var pendingSalaryPdf by remember{mutableStateOf<JSONObject?>(null)}
  var paymentAmount by remember{mutableStateOf("")}
  var paymentMethod by remember{mutableStateOf("UPI")}
  var paymentReference by remember{mutableStateOf("")}
@@ -256,6 +258,7 @@ class MainActivity:ComponentActivity(){
   }
   pendingPdf=null
  }
+ val salaryPdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->val payroll=pendingSalaryPdf;if(uri!=null&&payroll!=null){try{context.contentResolver.openOutputStream(uri)?.use{it.write(buildSalarySlipPdf(payroll,profileFullName.ifBlank{name}))}?:throw IllegalStateException("Could not save payslip.");notice="Salary slip exported successfully."}catch(e:Exception){error=e.message?:"Could not export salary slip."}};pendingSalaryPdf=null}
  val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri?->
   if(uri!=null){try{reportPhoto=context.contentResolver.openInputStream(uri)?.use{it.readBytes()};error=""}catch(e:Exception){error="Could not read selected image."}}
  }
@@ -887,6 +890,7 @@ class MainActivity:ComponentActivity(){
           Text("Net payable: ₹"+String.format(java.util.Locale.US,"%.2f",salaryNet),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
           Text("Gross ₹"+row.optString("gross_amount")+" · Deductions ₹"+row.optString("deduction_amount"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
+          TextButton(onClick={pendingSalaryPdf=row;salaryPdfLauncher.launch("Salary-Slip-"+row.optString("salary_month")+".pdf")}){Icon(Icons.Default.Download,null);Spacer(Modifier.width(6.dp));Text("Download payslip")}
           if(row.optString("status")=="paid")Text("Paid "+row.optString("payment_date")+" via "+row.optString("payment_method")+" · "+row.optString("payment_reference"),color=Teal,style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("status")=="draft")TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("salary_payments",row.getString("id"),JSONObject().put("status","approved").put("approved_by",s.userId),s);notice="Payroll approved.";load("Salary Payments")}catch(e:Exception){error=e.message?: "Could not approve payroll."}}}){Text("Approve payroll")}
           if(role=="admin"&&row.optString("status")=="approved")TextButton(onClick={salaryPayTarget=row;salaryPaymentReference="";salaryPaymentMethod="Bank transfer";salaryPaymentDate=LocalDate.now().toString()}){Text("Record payment")}
@@ -1027,7 +1031,16 @@ class MainActivity:ComponentActivity(){
      Card(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
       Column(Modifier.fillMaxWidth().padding(16.dp)){
        Text("Today's attendance",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-       Text(if(todayRecord==null)"Not checked in yet" else if(todayRecord.isNull("check_out"))"Checked in · "+todayRecord.optString("check_in") else "Completed · "+todayRecord.optString("check_in")+" to "+todayRecord.optString("check_out"),color=Color.Gray,modifier=Modifier.padding(top=6.dp))
+       Box(Modifier.fillMaxWidth().padding(vertical=14.dp),contentAlignment=Alignment.Center){
+        Box(Modifier.size(142.dp).border(8.dp,if(todayRecord==null)Orange else Color(0xFF16B85B),CircleShape),contentAlignment=Alignment.Center){
+         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+          Icon(if(todayRecord==null)Icons.Default.AccessTime else Icons.Default.Check,color=if(todayRecord==null)Orange else Color(0xFF16B85B),modifier=Modifier.size(34.dp))
+          Text(if(todayRecord==null)"Not started" else "Present",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+          Text(if(todayRecord==null)"Awaiting check-in" else todayRecord.optString("check_in").take(5),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+         }
+        }
+       }
+       Text(if(todayRecord==null)"Check in when you arrive at work." else if(todayRecord.isNull("check_out"))"Checked in · "+todayRecord.optString("check_in") else "Completed · "+todayRecord.optString("check_in")+" to "+todayRecord.optString("check_out"),color=Color.Gray,modifier=Modifier.align(Alignment.CenterHorizontally))
        Spacer(Modifier.height(10.dp))
        Button(onClick={
         val s=session?:return@Button
