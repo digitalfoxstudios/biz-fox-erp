@@ -968,6 +968,7 @@ class MainActivity:ComponentActivity(){
           if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
          if(page=="Reports"||page=="My Reports"){
           Text(row.optString("work_done"),color=Color(0xFF526176),modifier=Modifier.padding(top=5.dp))
+          if(row.optString("_submitted_by_name").isNotBlank())Text("Submitted by: "+row.optString("_submitted_by_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Task: "+row.optString("_task_name").ifBlank{"Task details unavailable"},color=Color.Gray,style=MaterialTheme.typography.labelSmall)
           Text("Review: "+row.optString("report_status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=5.dp))
           if(row.optString("manager_feedback").isNotBlank())Text("Manager feedback: "+row.optString("manager_feedback"),color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall)
@@ -990,6 +991,7 @@ class MainActivity:ComponentActivity(){
          if(page=="Expenses"){
           Text(row.optString("expense_type").replace("_"," ").uppercase()+" · ₹"+row.optString("amount"),color=Navy,fontWeight=FontWeight.Bold)
           Text(row.optString("description"),color=Color(0xFF59677A))
+          if(row.optString("_submitted_by_name").isNotBlank())Text("Recorded by: "+row.optString("_submitted_by_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Date: "+displayBizDate(row.optString("expense_date"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           val receiptPaths=row.optJSONArray("receipt_paths")?:JSONArray();if(receiptPaths.length()>0)TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl("task-expenses",receiptPaths.getString(0),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){error=e.message?: "Could not open receipt."}}}){Icon(Icons.Default.Receipt,null);Text("View receipt")}
           if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
@@ -1002,6 +1004,9 @@ class MainActivity:ComponentActivity(){
             TextButton(onClick={val currentSession=session;if(currentSession!=null)scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",currentSession.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),currentSession);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}
            }
           }
+         }
+         if(page=="Invoices"||page=="Quotations"){
+          if(row.optString("_customer_name").isNotBlank())Text("Customer: "+row.optString("_customer_name"),color=Navy,fontWeight=FontWeight.SemiBold)
          }
          if(page=="Invoices"){
           val total=row.optDouble("grand_total");val paid=row.optDouble("amount_paid");val balance=(total-paid).coerceAtLeast(0.0)
