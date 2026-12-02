@@ -291,8 +291,7 @@ class NativeBizFoxApi(context:Context){
      val userId=employee.optString("user_id")
      if(userId.isNotBlank()){
       val fullName=employee.optString("full_name").ifBlank{"Employee"}
-      val code=employee.optString("employee_code")
-      names[userId]=if(code.isBlank())fullName else "$fullName ($code)"
+      names[userId]=fullName
      }
     }
     for(record in records){
