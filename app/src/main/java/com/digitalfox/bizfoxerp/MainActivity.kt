@@ -1046,7 +1046,7 @@ class MainActivity:ComponentActivity(){
        Box(Modifier.fillMaxWidth().padding(vertical=14.dp),contentAlignment=Alignment.Center){
         Box(Modifier.size(142.dp).border(8.dp,if(todayRecord==null)Orange else Color(0xFF16B85B),CircleShape),contentAlignment=Alignment.Center){
          Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-          Icon(if(todayRecord==null)Icons.Default.AccessTime else Icons.Default.Check,null,color=if(todayRecord==null)Orange else Color(0xFF16B85B),modifier=Modifier.size(34.dp))
+          Icon(if(todayRecord==null)Icons.Default.AccessTime else Icons.Default.Check,null,tint=if(todayRecord==null)Orange else Color(0xFF16B85B),modifier=Modifier.size(34.dp))
           Text(if(todayRecord==null)"Not started" else "Present",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
           Text(if(todayRecord==null)"Awaiting check-in" else todayRecord.optString("check_in").take(5),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
          }
