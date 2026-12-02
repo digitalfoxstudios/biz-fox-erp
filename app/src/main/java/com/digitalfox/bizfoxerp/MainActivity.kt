@@ -155,6 +155,7 @@ class MainActivity:ComponentActivity(){
  var expensePayTarget by remember{mutableStateOf<JSONObject?>(null)}
  var expensePaymentMethod by remember{mutableStateOf("Bank transfer")}
  var expensePaymentReference by remember{mutableStateOf("")}
+ var expenseFilterReportId by remember{mutableStateOf("")}
  var deleteTarget by remember{mutableStateOf<JSONObject?>(null)}
  var deleteTable by remember{mutableStateOf("")}
  var expenseType by remember{mutableStateOf("travel")}
@@ -743,7 +744,7 @@ class MainActivity:ComponentActivity(){
      }
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
-      items(rows){row->
+      items(if(page=="Expenses"&&expenseFilterReportId.isNotBlank())rows.filter{it.optString("expense_report_id")==expenseFilterReportId}else rows){row->
        val heading=listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"
        val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
@@ -831,6 +832,8 @@ class MainActivity:ComponentActivity(){
            TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("expense_reports",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("manager_feedback","Rejected by admin"),s);notice="Expense report rejected.";load("Expense Reports")}catch(e:Exception){error=e.message?: "Rejection failed."}}}){Text("Reject")}
           }
           if(role=="admin"&&row.optString("status")=="approved")TextButton(onClick={expensePayTarget=row;expensePaymentReference="";expensePaymentMethod="Bank transfer"}){Text("Record disbursement")}
+          TextButton(onClick={expenseFilterReportId=row.getString("id");page="Expenses";load("Expenses")}){Text("View report entries")}
+          if(row.optString("status")=="paid")Text("Paid via "+row.optString("payment_method")+" · "+row.optString("payment_reference"),color=Teal,style=MaterialTheme.typography.bodySmall)
          }
          if(page=="Expenses"){
           Text(row.optString("expense_type").replace("_"," ").uppercase()+" · ₹"+row.optString("amount"),color=Navy,fontWeight=FontWeight.Bold)
