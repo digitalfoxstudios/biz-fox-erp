@@ -815,7 +815,7 @@ class MainActivity:ComponentActivity(){
          if(role=="staff"&&page=="My Tasks"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
-         if(page=="Complaints"&&role=="admin")TextButton(onClick={deleteTarget=row;deleteTable="grievances"}){Icon(Icons.Default.Delete,null);Text("Delete complaint")}
+         if(role=="admin"&&page in listOf("Complaints","Tasks & Work","Quotations","Invoices"))TextButton(onClick={deleteTarget=row;deleteTable=when(page){"Complaints"->"grievances";"Tasks & Work"->"tasks";"Quotations"->"quotations";else->"invoices"}}){Icon(Icons.Default.Delete,null);Text("Delete record")}
          if((page=="Complaints"||page=="Tasks & Work")&&role=="admin"){
           TextButton(onClick={
            val s=session?:return@TextButton
@@ -956,7 +956,7 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
     OutlinedTextField(editGenericField1,{editGenericField1=it},label={Text(when(page){"Employees"->"Employee name";"Tasks & Work"->"Task title";else->"Complaint subject"})},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editGenericField2,{editGenericField2=it},label={Text(if(page=="Employees")"Designation" else "Description")},minLines=if(page=="Employees")1 else 2,modifier=Modifier.fillMaxWidth())
-    val statusOptions=when(page){"Employees"->listOf("active","on_leave","suspended","separated");"Tasks & Work"->listOf("pending","in_progress","completed","cancelled");else->listOf("received","assigned","in_progress","resolved","closed","cancelled")}
+    val statusOptions=when(page){"Employees"->listOf("active","on_leave","suspended","separated");"Tasks & Work"->listOf("pending","in_progress","blocked","completed","cancelled");else->listOf("received","assigned","in_progress","resolved","closed","rejected")}
     var statusMenuOpen by remember(editGenericRecord){mutableStateOf(false)}
     Box{OutlinedButton(onClick={statusMenuOpen=true},modifier=Modifier.fillMaxWidth()){Text("Status: "+editGenericField3.replace("_"," ").uppercase());Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
      DropdownMenu(expanded=statusMenuOpen,onDismissRequest={statusMenuOpen=false}){statusOptions.forEach{option->DropdownMenuItem(text={Text(option.replace("_"," ").replaceFirstChar{it.uppercase()})},onClick={editGenericField3=option;statusMenuOpen=false})}}
@@ -1005,7 +1005,7 @@ class MainActivity:ComponentActivity(){
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
- if(deleteTarget!=null){val target=deleteTarget!!;AlertDialog(onDismissRequest={deleteTarget=null},title={Text("Delete complaint?")},text={Text("This permanently deletes complaint "+target.optString("tracking_number")+". Related expense records may also be deleted. This cannot be undone.")},confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.deleteRecord(deleteTable,target.getString("id"),s);deleteTarget=null;notice="Complaint deleted.";load("Complaints")}catch(e:Exception){error=e.message?: "Delete failed."};loading=false}}){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={deleteTarget=null}){Text("Cancel")}})}
+ if(deleteTarget!=null){val target=deleteTarget!!;AlertDialog(onDismissRequest={deleteTarget=null},title={Text("Delete "+page.removeSuffix("s")+"?")},text={Text("This permanently deletes this "+page.removeSuffix("s").lowercase()+" record and may also remove linked records. This cannot be undone.")},confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.deleteRecord(deleteTable,target.getString("id"),s);deleteTarget=null;notice="Complaint deleted.";load("Complaints")}catch(e:Exception){error=e.message?: "Delete failed."};loading=false}}){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={deleteTarget=null}){Text("Cancel")}})}
  if(selectedRecord!=null){
   val record=selectedRecord!!
   AlertDialog(onDismissRequest={selectedRecord=null},title={Text("Record details",color=Navy,fontWeight=FontWeight.Bold)},text={
@@ -1044,7 +1044,7 @@ class MainActivity:ComponentActivity(){
     OutlinedTextField(editBillingAddress,{editBillingAddress=it},label={Text("Billing address")},minLines=2,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
     Text("Customer status",color=Navy,fontWeight=FontWeight.SemiBold)
-    Row(verticalAlignment=Alignment.CenterVertically){listOf("active","inactive").forEach{status->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=editCustomerStatus==status,onClick={editCustomerStatus=status});Text(status.replaceFirstChar{it.uppercase()})}}}
+    Row(verticalAlignment=Alignment.CenterVertically){listOf("active","inactive","prospect").forEach{status->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=editCustomerStatus==status,onClick={editCustomerStatus=status});Text(status.replaceFirstChar{it.uppercase()})}}}
    }
   },confirmButton={TextButton(enabled=!loading&&editCustomerName.isNotBlank(),onClick={
    val s=session?:return@TextButton
