@@ -357,7 +357,7 @@ class MainActivity:ComponentActivity(){
  }else{
   val menu=when(role){
    "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Attendance","Documents","Profile","Chat")
+   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Attendance","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
@@ -791,6 +791,8 @@ class MainActivity:ComponentActivity(){
          if(page=="Expenses"){
           Text(row.optString("expense_type").replace("_"," ").uppercase()+" · ₹"+row.optString("amount"),color=Navy,fontWeight=FontWeight.Bold)
           Text(row.optString("description"),color=Color(0xFF59677A))
+          Text("Date: "+displayBizDate(row.optString("expense_date"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          val receiptPaths=row.optJSONArray("receipt_paths")?:JSONArray();if(receiptPaths.length()>0)TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl("task-expenses",receiptPaths.getString(0),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){error=e.message?: "Could not open receipt."}}}){Icon(Icons.Default.Receipt,null);Text("View receipt")}
           if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,style=MaterialTheme.typography.labelMedium)
           if(role=="admin"&&row.optString("status")=="pending_review"){Row{TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()),s);notice="Expense approved.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Approve")}TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),s);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}}}
