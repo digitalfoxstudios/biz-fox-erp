@@ -955,6 +955,36 @@ class MainActivity:ComponentActivity(){
    }
   }){Text("Save changes")}},dismissButton={TextButton(onClick={editGenericRecord=null}){Text("Cancel")}})
  }
+ if(expenseTarget!=null){
+  val complaint=expenseTarget!!
+  AlertDialog(onDismissRequest={expenseTarget=null},title={Text("Complaint expense",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    Text("Complaint: "+complaint.optString("tracking_number")+" · "+complaint.optString("subject"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=expenseType=="travel",onClick={expenseType="travel"},label={Text("Travel")});FilterChip(selected=expenseType=="material",onClick={expenseType="material"},label={Text("Material")})}
+    if(expenseType=="travel"){
+     OutlinedTextField(expenseTravelMode,{expenseTravelMode=it},label={Text("Travel mode")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(expenseFrom,{expenseFrom=it},label={Text("From location")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(expenseTo,{expenseTo=it},label={Text("To location")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(expenseDistance,{expenseDistance=it},label={Text("Distance (km)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+    }else{
+     OutlinedTextField(expenseVendor,{expenseVendor=it},label={Text("Supplier / shop (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(expenseQuantity,{expenseQuantity=it},label={Text("Quantity")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(expenseUnit,{expenseUnit=it},label={Text("Unit (pcs, kg, m etc.)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    }
+    OutlinedTextField(expenseDescription,{expenseDescription=it},label={Text("Expense details")},minLines=2,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(expenseAmount,{expenseAmount=it},label={Text("Amount (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+    Text("Your claim will be sent to the manager for review.",color=Teal,style=MaterialTheme.typography.bodySmall)
+   }
+  },confirmButton={TextButton(enabled=!loading&&expenseDescription.isNotBlank()&&(expenseAmount.toDoubleOrNull()?:0.0)>0,onClick={
+   val s=session?:return@TextButton
+   loading=true
+   scope.launch{try{
+    val org=api.organizationId(s)
+    val payload=JSONObject().put("organization_id",org).put("task_id",JSONObject.NULL).put("grievance_id",complaint.getString("id")).put("submitted_by",s.userId).put("expense_date",LocalDate.now().toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("status","pending_review")
+    api.insertRecord("task_expenses",payload,s);expenseTarget=null;notice="Expense submitted for manager approval.";load("Complaints")
+   }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
+  }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
+ }
  if(selectedRecord!=null){
   val record=selectedRecord!!
   AlertDialog(onDismissRequest={selectedRecord=null},title={Text("Record details",color=Navy,fontWeight=FontWeight.Bold)},text={
