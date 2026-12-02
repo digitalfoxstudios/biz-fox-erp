@@ -64,6 +64,7 @@ private val Teal=Color(0xFF168C87)
 private val Blue=Color(0xFF3978C5)
 private val Violet=Color(0xFF7864B5)
 private val WarmCard=Color(0xFFFFF8F0)
+private fun displayBizDate(value:String,pattern:String):String=try{LocalDate.parse(value.take(10)).format(java.time.format.DateTimeFormatter.ofPattern(pattern,Locale.getDefault()))}catch(_:Exception){value.take(10)}
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){
@@ -649,7 +650,7 @@ class MainActivity:ComponentActivity(){
       val completed=taskRows.count{it.optString("status").lowercase() in listOf("completed","closed")}
       val openComplaints=complaintRows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}
       val reports=rows.count{it.optString("_kind")=="report"}
-      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your work overview",color=Color.LightGray);Text(LocalDate.now().toString(),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=8.dp))}}}
+      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your work overview",color=Color.LightGray);Text(displayBizDate(LocalDate.now().toString(),dateFormat),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=8.dp))}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Active tasks",active.toString(),Icons.Default.Assignment,Modifier.weight(1f));DashboardMetric("Completed",completed.toString(),Icons.Default.TaskAlt,Modifier.weight(1f))}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f));DashboardMetric("Reports sent",reports.toString(),Icons.Default.Analytics,Modifier.weight(1f))}}
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
@@ -905,7 +906,7 @@ class MainActivity:ComponentActivity(){
   AlertDialog(onDismissRequest={selectedReview=null},title={Text("Review work report")},text={
    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text(report.optString("work_done"),color=Navy)
-    Text("Submitted: "+report.optString("created_at").take(10),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    Text("Submitted: "+displayBizDate(report.optString("created_at"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
     OutlinedTextField(reviewFeedback,{reviewFeedback=it},label={Text("Feedback (required for revision)")},minLines=2,modifier=Modifier.fillMaxWidth())
    }
   },confirmButton={
@@ -1052,8 +1053,8 @@ class MainActivity:ComponentActivity(){
    title={Text(if(isInvoice)"Invoice details" else "Quotation details")},
    text={Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text(if(isInvoice)doc.optString("invoice_number") else doc.optString("quotation_number"),fontWeight=FontWeight.Bold,color=Navy)
-    Text("Date: "+(if(isInvoice)doc.optString("invoice_date") else doc.optString("quotation_date")))
-    if(doc.optString("due_date").isNotBlank())Text("Due date: "+doc.optString("due_date"))
+    Text("Date: "+displayBizDate(if(isInvoice)doc.optString("invoice_date") else doc.optString("quotation_date"),dateFormat))
+    if(doc.optString("due_date").isNotBlank())Text("Due date: "+displayBizDate(doc.optString("due_date"),dateFormat))
     for(i in 0 until lineItems.length()){
      val item=lineItems.optJSONObject(i)?:continue
      Divider()
