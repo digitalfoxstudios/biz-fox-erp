@@ -537,7 +537,7 @@ class MainActivity:ComponentActivity(){
       customerOptions.forEach{customer->
        Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
         RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id")})
-        Column{Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);Text(customer.optString("customer_code")+" · "+customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+        Column{Text(customer.optString("customer_name"),fontWeight=FontWeight.SemiBold);if(customer.optString("phone").isNotBlank())Text(customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
        }
       }
       Divider()
@@ -572,7 +572,7 @@ class MainActivity:ComponentActivity(){
        Text("Required so your team can identify who the work is for.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
        customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
         RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""})
-        Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(customer.optString("customer_code")+" · "+customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+        Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);if(customer.optString("phone").isNotBlank())Text(customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
        }}
        if(selectedCustomerId.isNotBlank()){
         Text("Work site (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
@@ -662,11 +662,11 @@ class MainActivity:ComponentActivity(){
          selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0"
         }else if(createMode=="customer"){
          val customer=api.createCustomer(customerName,customerPhone,billingAddress,if(sameAddress)billingAddress else shippingAddress,customerUsername,customerPassword,s)
-         notice="Customer "+customer.optString("customer_code")+" created successfully."
+         notice="Customer "+customer.optString("customer_name")+" created successfully."
          customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
         }else if(createMode=="employee"){
          val employee=api.createEmployee(employeeName,employeeDesignation,employeeUsername,employeePassword,s)
-         notice="Employee ${employee.optString("employee_code")} created successfully."
+         notice="Employee "+employee.optString("full_name")+" created successfully."
          employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
         }else if(createMode=="task"){
          val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("customer_id",selectedCustomerId).put("created_by",s.userId)
@@ -834,7 +834,7 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(if(page=="Expenses"&&expenseFilterReportId.isNotBlank())rows.filter{it.optString("expense_report_id")==expenseFilterReportId}else rows){row->
-       val heading=when(page){"Attendance","Leave Requests","Salary Management","Salary","Salary Payments"->row.optString("_employee_name").ifBlank{row.optString("full_name")}.ifBlank{"Employee"};else->listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"}
+       val heading=when(page){"Attendance","Leave Requests","Salary Management","Salary","Salary Payments"->row.optString("_employee_name").ifBlank{row.optString("full_name")}.ifBlank{"Employee"};else->listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name")).firstOrNull{it.isNotBlank()} ?: "Record"}
        val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").takeUnless{it=="null"}.orEmpty().ifBlank{row.optString("status").takeUnless{it=="null"}.orEmpty()}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
@@ -1309,7 +1309,7 @@ class MainActivity:ComponentActivity(){
  }
  if(expenseTarget!=null){
   val assignment=expenseTarget!!
-  val assignmentLabel=if(expenseIsComplaint)"Complaint: "+assignment.optString("tracking_number")+" · "+assignment.optString("subject") else "Task: "+assignment.optString("title")
+  val assignmentLabel=if(expenseIsComplaint)"Complaint: "+assignment.optString("subject") else "Task: "+assignment.optString("title")
   AlertDialog(onDismissRequest={expenseTarget=null},title={Text("Daily assignment expense",color=Navy,fontWeight=FontWeight.Bold)},text={
    Column(Modifier.heightIn(max=520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
     Text(assignmentLabel,color=Color.Gray,style=MaterialTheme.typography.bodySmall)
@@ -1361,7 +1361,7 @@ class MainActivity:ComponentActivity(){
       Text("Unassigned",color=Navy,style=MaterialTheme.typography.bodyMedium)
      }
     }
-    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind","assigned_to","_assigned_to_name","customer_id","grievance_id","task_id","employee_id","conversation_id")&&!it.endsWith("_id")&&!record.isNull(it)}.forEach{key->
+    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind","assigned_to","_assigned_to_name","customer_id","grievance_id","task_id","employee_id","conversation_id","employee_code","customer_code","tracking_number")&&!it.endsWith("_id")&&!record.isNull(it)}.forEach{key->
      val value=record.opt(key)?.toString().orEmpty()
      if(value.isNotBlank()&&value!="null")Column{
       Text(key.replace("_"," ").replaceFirstChar{it.uppercase()},color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
