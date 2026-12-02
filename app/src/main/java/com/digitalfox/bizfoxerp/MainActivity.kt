@@ -855,7 +855,7 @@ class MainActivity:ComponentActivity(){
           Column(Modifier.fillMaxWidth().padding(top=10.dp).background(Color(0xFFF3F6FB),RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
            Text("CUSTOMER",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
            Text(customerName,color=Navy,fontWeight=FontWeight.SemiBold)
-           if(row.optString("_customer_code").isNotBlank())Text("Customer ID: "+row.optString("_customer_code"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+
            if(customerPhone.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically){Text("Customer phone: "+customerPhone,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall);Spacer(Modifier.weight(1f));TextButton(onClick={context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(customerPhone))))}){Icon(Icons.Default.Call,null);Text("Call")}}
            if(siteName.isNotBlank()||siteAddress.isNotBlank()){
             Divider(color=Color(0xFFDCE4EF))
@@ -870,7 +870,7 @@ class MainActivity:ComponentActivity(){
          }
 
          if(page=="Attendance"){
-          Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Employee: "+row.optString("_employee_name").ifBlank{"Employee name unavailable"},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Date: "+displayBizDate(row.optString("attendance_date"),dateFormat)+" · "+row.optString("status").replace("_"," ").uppercase(),color=Navy,fontWeight=FontWeight.SemiBold)
           Text("In: "+row.optString("check_in").ifBlank{"—"}+"   Out: "+row.optString("check_out").ifBlank{"—"},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           if(role=="admin")TextButton(onClick={attendanceEditTarget=row;attendanceStatus=row.optString("status").ifBlank{"present"}}){Text("Correct attendance")}
@@ -957,8 +957,7 @@ class MainActivity:ComponentActivity(){
            }
          }
          if(page=="Complaints"||page=="My Complaints"){
-          val tracking=row.optString("tracking_number")
-          if(tracking.isNotBlank())Text("Tracking ID: $tracking",color=Navy,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=6.dp))
+          Text("Complaint details",color=Blue,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=6.dp))
           val category=row.optString("category")
           val priority=row.optString("priority")
           if(category.isNotBlank()||priority.isNotBlank())Text(listOf(category,priority.replaceFirstChar{it.uppercase()}).filter{it.isNotBlank()}.joinToString(" · "),color=Color.Gray,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=4.dp))
@@ -969,7 +968,7 @@ class MainActivity:ComponentActivity(){
           if(page=="Invoices"||page=="Quotations")TextButton(onClick={selectedDocument=row}){Text("View document details")}
          if(page=="Reports"||page=="My Reports"){
           Text(row.optString("work_done"),color=Color(0xFF526176),modifier=Modifier.padding(top=5.dp))
-          Text("Task: "+row.optString("task_id"),color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+          Text("Task: "+row.optString("_task_name").ifBlank{"Task details unavailable"},color=Color.Gray,style=MaterialTheme.typography.labelSmall)
           Text("Review: "+row.optString("report_status").replace("_"," ").uppercase(),color=Orange,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(top=5.dp))
           if(row.optString("manager_feedback").isNotBlank())Text("Manager feedback: "+row.optString("manager_feedback"),color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("report_status")=="pending_review")TextButton(onClick={selectedReview=row;reviewFeedback=""}){Text("Review report")}
@@ -977,7 +976,7 @@ class MainActivity:ComponentActivity(){
          if(page=="Expense Reports"){
           Text("Period: "+displayBizDate(row.optString("from_date"),dateFormat)+" – "+displayBizDate(row.optString("to_date"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Total reimbursement: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("total_amount")),color=Navy,fontWeight=FontWeight.Bold)
-          Text("Employee: "+row.optString("employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_name").ifBlank{"Employee name unavailable"}},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
           if(row.optString("manager_feedback").isNotBlank())Text("Admin note: "+row.optString("manager_feedback"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("status")=="submitted")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -994,6 +993,8 @@ class MainActivity:ComponentActivity(){
           Text("Date: "+displayBizDate(row.optString("expense_date"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           val receiptPaths=row.optJSONArray("receipt_paths")?:JSONArray();if(receiptPaths.length()>0)TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl("task-expenses",receiptPaths.getString(0),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){error=e.message?: "Could not open receipt."}}}){Icon(Icons.Default.Receipt,null);Text("View receipt")}
           if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Assignment: "+row.optString("_task_name").ifBlank{row.optString("_complaint_name").ifBlank{"Work assignment unavailable"}},color=Blue,style=MaterialTheme.typography.bodySmall)
+          if(row.optString("_customer_name").isNotBlank())Text("Customer: "+row.optString("_customer_name")+(if(row.optString("_site_name").isNotBlank())" · "+row.optString("_site_name") else ""),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,style=MaterialTheme.typography.labelMedium)
           if(false){
            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1087,8 +1088,8 @@ class MainActivity:ComponentActivity(){
        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Manual attendance entry",color=Navy,fontWeight=FontWeight.Bold)
         var employeeMenu by remember{mutableStateOf(false)}
-        Box{OutlinedButton(onClick={employeeMenu=true;if(employeeRows.isEmpty())scope.launch{try{employeeRows=api.loadWorkspace(session!!,"Employees","admin")}catch(e:Exception){error=e.message?: "Could not load employees"}}},modifier=Modifier.fillMaxWidth()){Text(employeeRows.firstOrNull{it.optString("id")==attendanceEmployeeId}?.optString("full_name")?:"Select employee");Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
-         DropdownMenu(expanded=employeeMenu,onDismissRequest={employeeMenu=false}){employeeRows.filter{it.optString("employment_status")=="active"}.forEach{e->DropdownMenuItem(text={Text(e.optString("full_name")+" · "+e.optString("employee_code"))},onClick={attendanceEmployeeId=e.optString("id");employeeMenu=false})}}
+        Box{OutlinedButton(onClick={employeeMenu=true;if(employeeRows.isEmpty())scope.launch{try{employeeRows=api.loadWorkspace(session!!,"Employees","admin")}catch(e:Exception){error=e.message?: "Could not load employees"}}},modifier=Modifier.fillMaxWidth()){Text(employeeRows.firstOrNull{it.optString("id")==attendanceEmployeeId}?.optString("full_name")?:"Select employee by name");Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+         DropdownMenu(expanded=employeeMenu,onDismissRequest={employeeMenu=false}){employeeRows.filter{it.optString("employment_status")=="active"}.forEach{e->DropdownMenuItem(text={Text(e.optString("full_name")+(if(e.optString("designation").isNotBlank())" · "+e.optString("designation") else ""))},onClick={attendanceEmployeeId=e.optString("id");employeeMenu=false})}}
         }
         OutlinedTextField(attendanceDate,{attendanceDate=it},label={Text("Attendance date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
         var attendanceMenu by remember{mutableStateOf(false)}
@@ -1135,7 +1136,7 @@ class MainActivity:ComponentActivity(){
       val id=employee.optString("user_id")
       Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
        RadioButton(selected=assignSelected==id,onClick={assignSelected=id},enabled=id.isNotBlank())
-       Column{Text(employee.optString("full_name"),fontWeight=FontWeight.SemiBold);Text(employee.optString("employee_code"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+       Column{Text(employee.optString("full_name"),fontWeight=FontWeight.SemiBold);if(employee.optString("designation").isNotBlank())Text(employee.optString("designation"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
       }
      }
     }
