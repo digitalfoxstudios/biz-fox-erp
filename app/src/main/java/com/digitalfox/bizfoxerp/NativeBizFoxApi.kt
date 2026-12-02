@@ -141,6 +141,7 @@ class NativeBizFoxApi(context:Context){
    "Attendance"->"/rest/v1/attendance_records?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=attendance_date.desc&limit=100"
    "Leave Requests"->"/rest/v1/leave_requests?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=created_at.desc&limit=100"
    "Salary"->"/rest/v1/salary_payments?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=salary_month.desc&limit=100"
+   "Salary Payments"->"/rest/v1/salary_payments?select=*&organization_id=eq.$org&order=salary_month.desc&limit=200"
    "Salary Management"->"/rest/v1/employee_salary_profiles?select=*&organization_id=eq.$org&order=created_at.desc&limit=200"
    "Expenses"->"/rest/v1/task_expenses?select=*&organization_id=eq.$org"+(if(role=="staff")"&submitted_by=eq.${s.userId}" else "")+"&order=expense_date.desc&limit=200"
    "Expense Reports"->"/rest/v1/expense_reports?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${s.userId}" else "")+"&order=created_at.desc&limit=100"
