@@ -110,7 +110,7 @@ class NativeBizFoxApi(context:Context){
   return (0 until data.length()).map{data.getJSONObject(it)}
  }
 
- suspend fun createCustomerSite(customerId:String,siteName:String,address:String,contactPerson:String,phone:String,notes:String,s:NativeSession):JSONObject{
+ suspend fun createCustomerSite(customerId:String,siteName:String,address:String,contactPerson:String,phone:String,designation:String,latitude:Double?,longitude:Double?,notes:String,s:NativeSession):JSONObject{
   require(siteName.trim().length>=2){"Enter a site name."}
   require(address.trim().length>=5){"Enter the complete site address."}
   val org=organizationId(s)
@@ -120,6 +120,8 @@ class NativeBizFoxApi(context:Context){
    .put("site_name",siteName.trim()).put("site_address",address.trim())
    .put("contact_person",contactPerson.trim().ifBlank{JSONObject.NULL})
    .put("contact_phone",phone.trim().ifBlank{JSONObject.NULL})
+   .put("contact_designation",designation.trim().ifBlank{JSONObject.NULL})
+   .put("latitude",latitude?:JSONObject.NULL).put("longitude",longitude?:JSONObject.NULL)
    .put("notes",notes.trim().ifBlank{JSONObject.NULL}).put("status","active")
    .put("created_by",s.userId)
   val inserted=insertRecord("customer_sites",payload,s)
