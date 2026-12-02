@@ -820,6 +820,18 @@ class MainActivity:ComponentActivity(){
           if(row.optString("manager_feedback").isNotBlank())Text("Manager feedback: "+row.optString("manager_feedback"),color=Color(0xFF237447),style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("report_status")=="pending_review")TextButton(onClick={selectedReview=row;reviewFeedback=""}){Text("Review report")}
          }
+         if(page=="Expense Reports"){
+          Text("Period: "+displayBizDate(row.optString("from_date"),dateFormat)+" – "+displayBizDate(row.optString("to_date"),dateFormat),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Total reimbursement: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("total_amount")),color=Navy,fontWeight=FontWeight.Bold)
+          Text("Employee: "+row.optString("employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
+          if(row.optString("manager_feedback").isNotBlank())Text("Admin note: "+row.optString("manager_feedback"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          if(role=="admin"&&row.optString("status")=="submitted")Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+           TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("expense_reports",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",s.userId).put("manager_feedback","Approved for reimbursement"),s);notice="Expense report approved.";load("Expense Reports")}catch(e:Exception){error=e.message?: "Approval failed."}}}){Text("Approve")}
+           TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("expense_reports",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",s.userId).put("manager_feedback","Rejected by admin"),s);notice="Expense report rejected.";load("Expense Reports")}catch(e:Exception){error=e.message?: "Rejection failed."}}}){Text("Reject")}
+          }
+          if(role=="admin"&&row.optString("status")=="approved")TextButton(onClick={expensePayTarget=row;expensePaymentReference="";expensePaymentMethod="Bank transfer"}){Text("Record disbursement")}
+         }
          if(page=="Expenses"){
           Text(row.optString("expense_type").replace("_"," ").uppercase()+" · ₹"+row.optString("amount"),color=Navy,fontWeight=FontWeight.Bold)
           Text(row.optString("description"),color=Color(0xFF59677A))
@@ -827,7 +839,7 @@ class MainActivity:ComponentActivity(){
           val receiptPaths=row.optJSONArray("receipt_paths")?:JSONArray();if(receiptPaths.length()>0)TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{val url=api.createSignedDownloadUrl("task-expenses",receiptPaths.getString(0),300,s);context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){error=e.message?: "Could not open receipt."}}}){Icon(Icons.Default.Receipt,null);Text("View receipt")}
           if(row.optString("vendor_name").isNotBlank())Text("Vendor: "+row.optString("vendor_name"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").replace("_"," ").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,style=MaterialTheme.typography.labelMedium)
-          if(role=="admin"&&row.optString("status")=="pending_review"){
+          if(false){
            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             TextButton(onClick={val currentSession=session;if(currentSession!=null)scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","approved").put("reviewed_by",currentSession.userId).put("reviewed_at",Instant.now().toString()),currentSession);notice="Expense approved.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Approve")}
             TextButton(onClick={val currentSession=session;if(currentSession!=null)scope.launch{try{api.updateRecord("task_expenses",row.getString("id"),JSONObject().put("status","rejected").put("reviewed_by",currentSession.userId).put("reviewed_at",Instant.now().toString()).put("manager_feedback","Rejected by manager"),currentSession);notice="Expense rejected.";load("Expenses")}catch(e:Exception){error=e.message?: "Expense review failed."}}}){Text("Reject")}
