@@ -744,7 +744,7 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(rows){row->
-       val heading=listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"
+       val heading=listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"
        val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
@@ -1015,6 +1015,19 @@ class MainActivity:ComponentActivity(){
     loading=false
    }
   }){Text("Save changes")}},dismissButton={TextButton(onClick={editGenericRecord=null}){Text("Cancel")}})
+ }
+ if(expensePayTarget!=null){
+  val report=expensePayTarget!!
+  AlertDialog(onDismissRequest={expensePayTarget=null},title={Text("Record reimbursement",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Text("Payable amount: ₹"+String.format(java.util.Locale.US,"%.2f",report.optDouble("total_amount")),color=Navy,fontWeight=FontWeight.Bold)
+    var methodMenu by remember{mutableStateOf(false)}
+    Box{OutlinedButton(onClick={methodMenu=true},modifier=Modifier.fillMaxWidth()){Text(expensePaymentMethod);Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+     DropdownMenu(expanded=methodMenu,onDismissRequest={methodMenu=false}){listOf("Bank transfer","UPI","Cash","Cheque").forEach{m->DropdownMenuItem(text={Text(m)},onClick={expensePaymentMethod=m;methodMenu=false})}}
+    }
+    OutlinedTextField(expensePaymentReference,{expensePaymentReference=it},label={Text("Transaction / UTR / voucher reference")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.updateRecord("expense_reports",report.getString("id"),JSONObject().put("status","paid").put("paid_by",s.userId).put("paid_at",Instant.now().toString()).put("payment_method",expensePaymentMethod).put("payment_reference",expensePaymentReference.trim().ifBlank{JSONObject.NULL}),s);expensePayTarget=null;notice="Reimbursement marked as paid.";load("Expense Reports")}catch(e:Exception){error=e.message?: "Could not record disbursement."};loading=false}}){Text("Confirm paid")}},dismissButton={TextButton(onClick={expensePayTarget=null}){Text("Cancel")}})
  }
  if(expenseTarget!=null){
   val assignment=expenseTarget!!
