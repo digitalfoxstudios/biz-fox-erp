@@ -194,7 +194,19 @@ class NativeBizFoxApi(context:Context){
     val siteData=array("/rest/v1/customer_sites?select=id,customer_id,site_name,site_address,contact_person,contact_phone,contact_designation&organization_id=eq.$org&limit=1000",s.accessToken)
     val siteMap=HashMap<String,JSONObject>()
     for(i in 0 until siteData.length()){val x=siteData.getJSONObject(i);siteMap[x.optString("id")]=x}
+    val grievanceMap=HashMap<String,JSONObject>()
+    if(page in listOf("Tasks & Work","My Tasks")){
+     val grievanceData=array("/rest/v1/grievances?select=id,customer_id,site_id,applicant_name,contact&organization_id=eq.$org&limit=1000",s.accessToken)
+     for(i in 0 until grievanceData.length()){val g=grievanceData.getJSONObject(i);grievanceMap[g.optString("id")]=g}
+    }
     for(record in records){
+     val linkedGrievance=grievanceMap[record.optString("grievance_id")]
+     if(record.optString("customer_id").isBlank()&&linkedGrievance!=null)record.put("customer_id",linkedGrievance.optString("customer_id"))
+     if(linkedGrievance!=null){
+      record.put("_complaint_subject",linkedGrievance.optString("subject"))
+      record.put("_complaint_applicant",linkedGrievance.optString("applicant_name"))
+      if(record.optString("site_id").isBlank())record.put("site_id",linkedGrievance.optString("site_id"))
+     }
      val customerId=record.optString("customer_id")
      val customer=customerMap[customerId]
      if(customer!=null){
