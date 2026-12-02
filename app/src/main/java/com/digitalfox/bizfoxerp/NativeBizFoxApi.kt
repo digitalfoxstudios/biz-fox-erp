@@ -186,6 +186,34 @@ class NativeBizFoxApi(context:Context){
   }
   val result=array(path,s.accessToken)
   val records=(0 until result.length()).map{result.getJSONObject(it)}
+  if(page in listOf("Tasks & Work","My Tasks","Complaints","My Complaints")){
+   try{
+    val customerData=array("/rest/v1/customers?select=id,customer_name,customer_code,phone&organization_id=eq.$org&limit=1000",s.accessToken)
+    val customerMap=HashMap<String,JSONObject>()
+    for(i in 0 until customerData.length()){val x=customerData.getJSONObject(i);customerMap[x.optString("id")]=x}
+    val siteData=array("/rest/v1/customer_sites?select=id,customer_id,site_name,site_address,contact_person,contact_phone,contact_designation&organization_id=eq.$org&limit=1000",s.accessToken)
+    val siteMap=HashMap<String,JSONObject>()
+    for(i in 0 until siteData.length()){val x=siteData.getJSONObject(i);siteMap[x.optString("id")]=x}
+    for(record in records){
+     val customerId=record.optString("customer_id")
+     val customer=customerMap[customerId]
+     if(customer!=null){
+      record.put("_customer_name",customer.optString("customer_name"))
+      record.put("_customer_code",customer.optString("customer_code"))
+      record.put("_customer_phone",customer.optString("phone"))
+     }
+     val siteId=record.optString("site_id")
+     val site=siteMap[siteId]
+     if(site!=null){
+      record.put("_site_name",site.optString("site_name"))
+      record.put("_site_address",site.optString("site_address"))
+      record.put("_site_contact_name",site.optString("contact_person"))
+      record.put("_site_contact_phone",site.optString("contact_phone"))
+      record.put("_site_contact_designation",site.optString("contact_designation"))
+     }
+    }
+   }catch(_:Exception){}
+  }
   // assigned_to stores the authenticated user's UUID, not an employee display name.
   // Resolve it through the organization-scoped employee directory for manager views.
   if(role=="admin" && page in listOf("Tasks & Work","Complaints")){
