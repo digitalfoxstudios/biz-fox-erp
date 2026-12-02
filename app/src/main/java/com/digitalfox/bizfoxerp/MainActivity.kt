@@ -1011,12 +1011,12 @@ class MainActivity:ComponentActivity(){
        Button(enabled=!loading&&leaveReason.isNotBlank(),onClick={val s=session?:return@Button;scope.launch{loading=true;try{val start=LocalDate.parse(leaveStartDate);val end=LocalDate.parse(leaveEndDate);require(!end.isBefore(start)){"End date must be on or after start date."};val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",api.employeeId(s)).put("leave_type",leaveType).put("start_date",start.toString()).put("end_date",end.toString()).put("reason",leaveReason.trim()).put("status","pending");api.insertRecord("leave_requests",payload,s);leaveReason="";notice="Leave request submitted.";load("Leave Requests")}catch(e:Exception){error=e.message?: "Could not submit leave request."};loading=false}},modifier=Modifier.fillMaxWidth()){Text("Submit leave request")}
       }
     }
+    }
     if(page=="Salary Management"&&role=="admin"){
      Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF4E8)),shape=RoundedCornerShape(16.dp)){
       Text("Configure fixed monthly salary from each employee record. Generate monthly payroll after reviewing attendance and approved leave.",Modifier.padding(16.dp),color=Navy)
      }
     }
-   }
   }
   }
  }
