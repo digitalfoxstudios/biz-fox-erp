@@ -159,6 +159,27 @@ class MainActivity:ComponentActivity(){
  var deleteTarget by remember{mutableStateOf<JSONObject?>(null)}
  var deleteTable by remember{mutableStateOf("")}
  var expenseEntryDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var salaryTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var salaryBasic by remember{mutableStateOf("0")}
+ var salaryHra by remember{mutableStateOf("0")}
+ var salaryAllowances by remember{mutableStateOf("0")}
+ var salaryFixedDeductions by remember{mutableStateOf("0")}
+ var salaryMonth by remember{mutableStateOf(LocalDate.now().withDayOfMonth(1).toString())}
+ var salaryWorkingDays by remember{mutableStateOf("26")}
+ var salaryPayableDays by remember{mutableStateOf("26")}
+ var salaryIncentive by remember{mutableStateOf("0")}
+ var salaryDeduction by remember{mutableStateOf("0")}
+ var salaryPayTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var salaryPaymentMethod by remember{mutableStateOf("Bank transfer")}
+ var salaryPaymentReference by remember{mutableStateOf("")}
+ var leaveStartDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var leaveEndDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var leaveType by remember{mutableStateOf("Casual")}
+ var leaveReason by remember{mutableStateOf("")}
+ var attendanceEmployeeId by remember{mutableStateOf("")}
+ var attendanceDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var attendanceStatus by remember{mutableStateOf("present")}
+
  var expenseType by remember{mutableStateOf("travel")}
  var expenseDescription by remember{mutableStateOf("")}
  var expenseAmount by remember{mutableStateOf("")}
@@ -366,8 +387,8 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
-   "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Expense Reports","Attendance","Documents","Profile","Chat")
+"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
+"staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
