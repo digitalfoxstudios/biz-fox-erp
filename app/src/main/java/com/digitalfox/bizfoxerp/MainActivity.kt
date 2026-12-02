@@ -1,6 +1,14 @@
 package com.digitalfox.bizfoxerp
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import android.os.CancellationSignal
+import androidx.core.content.ContextCompat
+import java.util.Locale
 import android.content.Intent
 import android.provider.OpenableColumns
 import android.graphics.Bitmap
@@ -140,9 +148,48 @@ class MainActivity:ComponentActivity(){
  var siteAddress by remember{mutableStateOf("")}
  var siteContactPerson by remember{mutableStateOf("")}
  var siteContactPhone by remember{mutableStateOf("")}
+ var siteContactDesignation by remember{mutableStateOf("")}
+ var siteLatitude by remember{mutableStateOf("")}
+ var siteLongitude by remember{mutableStateOf("")}
+ var siteLocationStatus by remember{mutableStateOf("")}
  var siteNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
  val scope= rememberCoroutineScope()
+ fun captureSiteLocation(){
+  try{
+   val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    manager.getCurrentLocation(LocationManager.GPS_PROVIDER,CancellationSignal(),context.mainExecutor){location:Location?->
+     if(location==null){siteLocationStatus="Could not get a GPS fix. Check that device location is enabled and try again."}
+     else{
+      siteLatitude=location.latitude.toString();siteLongitude=location.longitude.toString()
+      siteLocationStatus="GPS coordinates captured."
+      scope.launch{
+       try{
+        val address=withContext(kotlinx.coroutines.Dispatchers.IO){
+         @Suppress("DEPRECATION")
+         Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()
+        }
+        if(address!=null){
+         val line=listOfNotNull(address.featureName,address.subLocality,address.locality,address.subAdminArea,address.adminArea,address.postalCode).distinct().joinToString(", ")
+         if(line.isNotBlank())siteAddress=line
+        }
+       }catch(_:Exception){}
+      }
+     }
+    }
+   }else{
+    val location=manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+    if(location==null)siteLocationStatus="GPS fix unavailable on this Android version. Enter the address manually."
+    else{siteLatitude=location.latitude.toString();siteLongitude=location.longitude.toString();siteLocationStatus="Last known GPS coordinates captured."}
+   }
+  }catch(e:SecurityException){siteLocationStatus="Location permission is required."}
+  catch(e:Exception){siteLocationStatus=e.message?: "Could not capture location."}
+ }
+ val siteLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){permissions->
+  if(permissions[Manifest.permission.ACCESS_FINE_LOCATION]==true||permissions[Manifest.permission.ACCESS_COARSE_LOCATION]==true)captureSiteLocation()
+  else siteLocationStatus="Location permission was not granted. You can still enter the address manually."
+ }
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri?->
   val pending=pendingPdf
   if(uri!=null&&pending!=null){
@@ -397,10 +444,31 @@ class MainActivity:ComponentActivity(){
       }
       OutlinedTextField(siteName,{siteName=it},label={Text("Site name (e.g. Factory, Branch 1)")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(siteAddress,{siteAddress=it},label={Text("Full work site address")},minLines=3,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(siteContactPerson,{siteContactPerson=it},label={Text("Site contact person (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(siteContactPhone,{siteContactPhone=it},label={Text("Site contact phone (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Divider()
+      Text("WORKSITE DETAILS",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      Text("These details belong to this location only. They do not change the customer's registered account contact.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+      OutlinedTextField(siteContactPerson,{siteContactPerson=it},label={Text("Site contact person name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteContactPhone,{siteContactPhone=it},label={Text("Site contact mobile number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteContactDesignation,{siteContactDesignation=it},label={Text("Site contact designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Divider()
+      Text("SITE LOCATION",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      Text("Location access is requested only when you tap the button. GPS is used to capture this site's coordinates and suggest its address.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+      OutlinedButton(onClick={
+       val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+       val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
+       if(fine||coarse)captureSiteLocation() else siteLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
+      },modifier=Modifier.fillMaxWidth()){
+       Icon(Icons.Default.MyLocation,null);Spacer(Modifier.width(8.dp));Text("Capture current GPS location")
+      }
+      if(siteLocationStatus.isNotBlank())Text(siteLocationStatus,color=if(siteLatitude.isNotBlank())Teal else Color(0xFF8A5B22),style=MaterialTheme.typography.bodySmall)
+      OutlinedTextField(siteLatitude,{siteLatitude=it},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(siteLongitude,{siteLongitude=it},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      if(siteLatitude.toDoubleOrNull()!=null&&siteLongitude.toDoubleOrNull()!=null)TextButton(onClick={
+       val uri=Uri.parse("geo:${siteLatitude},${siteLongitude}?q=${siteLatitude},${siteLongitude}("+Uri.encode(siteName.ifBlank{"Work site"})+")")
+       context.startActivity(Intent(Intent.ACTION_VIEW,uri))
+      },modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Map,null);Spacer(Modifier.width(6.dp));Text("Preview location in Maps")}
       OutlinedTextField(siteNotes,{siteNotes=it},label={Text("Access instructions / notes (optional)")},minLines=2,modifier=Modifier.fillMaxWidth())
-      Text("Save multiple locations under one customer account.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+      Text("One customer can have multiple independently managed work sites.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
      }else if(createMode=="quotation"||createMode=="invoice"){
       Text("Select customer",fontWeight=FontWeight.SemiBold,color=Navy)
       if(customerOptions.isEmpty())Text("No customers found. Add a customer first.",color=Color.Gray)
@@ -469,9 +537,9 @@ class MainActivity:ComponentActivity(){
         if(createMode=="site"){
          val cid=if(role=="customer")api.customerId(s) else selectedCustomerId
          val customerId=cid?:throw IllegalStateException("Customer profile is not linked. Select a customer first.")
-         val saved=api.createCustomerSite(customerId,siteName,siteAddress,siteContactPerson,siteContactPhone,siteNotes,s)
+         val saved=api.createCustomerSite(customerId,siteName,siteAddress,siteContactPerson,siteContactPhone,siteContactDesignation,siteLatitude.toDoubleOrNull(),siteLongitude.toDoubleOrNull(),siteNotes,s)
          notice="Work site "+saved.optString("site_name")+" saved."
-         siteName="";siteAddress="";siteContactPerson="";siteContactPhone="";siteNotes="";createMode=""
+         siteName="";siteAddress="";siteContactPerson="";siteContactPhone="";siteContactDesignation="";siteLatitude="";siteLongitude="";siteLocationStatus="";siteNotes="";createMode=""
          siteRows=api.loadCustomerSites(s,role);rows=siteRows
         }else if(createMode=="quotation"||createMode=="invoice"){
          val qty=documentQuantity.toDouble()
@@ -619,8 +687,20 @@ class MainActivity:ComponentActivity(){
           Column(Modifier.weight(1f)){Text(heading,color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium);Text(page.uppercase(),color=when(page){"Customers"->Orange;"Employees"->Teal;"Invoices"->Teal;"Quotations"->Orange;else->Blue},style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
          }
          if(sub.isNotBlank())Text(sub,color=Color(0xFF59677A),modifier=Modifier.padding(top=8.dp))
+         if(page=="Work Sites"){
+          val contact=row.optString("contact_person");val phone=row.optString("contact_phone");val designation=row.optString("contact_designation")
+          if(contact.isNotBlank())Text("Site contact: "+contact+(if(designation.isNotBlank())" · "+designation else ""),color=Teal,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=5.dp))
+          if(phone.isNotBlank())Text("Site mobile: "+phone,color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall)
+         }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
+          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
+           OutlinedButton(onClick={
+            val lat=row.optString("latitude");val lon=row.optString("longitude")
+            val uri=if(lat.isNotBlank()&&lon.isNotBlank())Uri.parse("geo:$lat,$lon?q=$lat,$lon("+Uri.encode(row.optString("site_name"))+")") else Uri.parse("geo:0,0?q="+Uri.encode(row.optString("site_address")))
+            context.startActivity(Intent(Intent.ACTION_VIEW,uri))
+           },modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Map,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Navigate")}
+          }
            if (role == "admin" && page in listOf("Customers", "Employees", "Tasks & Work", "Complaints")) {
             Button(
              onClick = {
