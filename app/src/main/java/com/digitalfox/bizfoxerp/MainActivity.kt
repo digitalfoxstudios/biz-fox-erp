@@ -143,6 +143,7 @@ class MainActivity:ComponentActivity(){
  var profileAvatarPath by remember{mutableStateOf("")}
  var profileAvatarUrl by remember{mutableStateOf("")}
  var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
+ var showProfilePanel by remember{mutableStateOf(false)}
  var siteRows by remember{mutableStateOf(listOf<JSONObject>())}
  var selectedSiteId by remember{mutableStateOf("")}
  var siteName by remember{mutableStateOf("")}
@@ -269,7 +270,7 @@ class MainActivity:ComponentActivity(){
   val s=session
   if(s!=null){
    loading=true
-   try{val resolved=api.resolveRole(s);role=resolved.first;name=resolved.second;page="Dashboard";rows=api.loadWorkspace(s,page,role);unreadChatCount=api.countUnreadChatMessages(s)}
+   try{val resolved=api.resolveRole(s);role=resolved.first;name=resolved.second;page="Dashboard";rows=api.loadWorkspace(s,page,role);unreadChatCount=api.countUnreadChatMessages(s);try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else ""}catch(_:Exception){profileFullName=name}}
    catch(e:Exception){error=e.message?: "Session expired";api.clearSession();session=null}
    loading=false
   }
@@ -395,13 +396,13 @@ class MainActivity:ComponentActivity(){
      NavigationDrawerItem(
       icon={Icon(Icons.Default.Settings,contentDescription=null)},
       label={Text("App settings")},
-      selected=false,onClick={scope.launch{drawerState.close()};notice="Settings will be available in a future update."},
+      selected=false,onClick={scope.launch{drawerState.close()};page="App settings";load("App settings")},
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      NavigationDrawerItem(
       icon={Icon(Icons.Default.Logout,contentDescription=null)},
       label={Text("Sign out")},
-      selected=false,onClick={api.clearSession();session=null;role="";scope.launch{drawerState.close()}},
+      selected=false,onClick={showProfilePanel=true;scope.launch{drawerState.close()}},
       modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp)
      )
      Spacer(Modifier.height(14.dp))
@@ -418,7 +419,7 @@ class MainActivity:ComponentActivity(){
      Text(page,color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
     }
     IconButton(onClick={load()}){Icon(Icons.Default.Refresh,contentDescription="Refresh",tint=Color.White)}
-    IconButton(onClick={api.clearSession();session=null;role=""}){Icon(Icons.Default.AccountCircle,contentDescription="Sign out",tint=Color.White)}
+    IconButton(onClick={showProfilePanel=true},modifier=Modifier.size(48.dp)){Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFFFEAD5)),contentAlignment=Alignment.Center){if(profileAvatarUrl.isNotBlank())AsyncImage(model=profileAvatarUrl,contentDescription="Open profile details",modifier=Modifier.fillMaxSize().clip(CircleShape)) else Icon(Icons.Default.AccountCircle,contentDescription="Open profile details",tint=Orange,modifier=Modifier.size(32.dp))}}
    }
    if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Orange)
    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
@@ -638,6 +639,16 @@ class MainActivity:ComponentActivity(){
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My tasks",Icons.Default.Assignment,Modifier.weight(1f)){page="My Tasks";load("My Tasks")};DashboardAction("Attendance",Icons.Default.EventAvailable,Modifier.weight(1f)){page="Attendance";load("Attendance")}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My reports",Icons.Default.Analytics,Modifier.weight(1f)){page="My Reports";load("My Reports")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
+     }else if(page=="App settings"){
+      item{Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+       Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Settings,color=Orange,modifier=Modifier.size(28.dp));Spacer(Modifier.width(10.dp));Text("App settings",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)}
+       Text("Manage this device\u2019s Biz FOX ERP access and app information.",color=Color(0xFF68778C),style=MaterialTheme.typography.bodyMedium);Divider()
+       Text("ACCOUNT",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Signed in as: "+profileFullName.ifBlank{name},color=Navy,fontWeight=FontWeight.SemiBold);Text(session?.email.orEmpty(),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+       OutlinedButton(onClick={page="Profile";load("Profile")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Person,null);Spacer(Modifier.width(8.dp));Text("Edit profile and photo")}
+       OutlinedButton(onClick={load("App settings")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(8.dp));Text("Refresh workspace data")}
+       OutlinedButton(onClick={try{context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}catch(e:Exception){error="Could not open Android app settings."}},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Tune,null);Spacer(Modifier.width(8.dp));Text("Manage Android app permissions")}
+       Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall);Text("Native Android application · Single-company workspace",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+      }}}
      }else if(page=="Profile"){
       item{
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
@@ -1081,6 +1092,17 @@ class MainActivity:ComponentActivity(){
    }){Text("Submit")}
   },dismissButton={TextButton(onClick={reportTask=null;reportPhoto=null}){Text("Cancel")}})
  }
+ if(showProfilePanel&&session!=null){ModalBottomSheet(onDismissRequest={showProfilePanel=false},containerColor=Color(0xFFF9FAFC),shape=RoundedCornerShape(topStart=26.dp,topEnd=26.dp)){
+  Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=22.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+   Box(Modifier.size(92.dp).clip(CircleShape).background(Color(0xFFFFEAD5)),contentAlignment=Alignment.Center){if(profileAvatarUrl.isNotBlank())AsyncImage(model=profileAvatarUrl,contentDescription="Profile picture",modifier=Modifier.fillMaxSize().clip(CircleShape))else Icon(Icons.Default.AccountCircle,null,tint=Orange,modifier=Modifier.size(76.dp))}
+   Text(profileFullName.ifBlank{name},color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text(session?.email.orEmpty(),color=Color(0xFF68778C),style=MaterialTheme.typography.bodyMedium)
+   if(profilePhone.isNotBlank())Text(profilePhone,color=Color(0xFF68778C),style=MaterialTheme.typography.bodySmall)
+   Surface(color=Color(0xFFFFEAD5),shape=RoundedCornerShape(30.dp)){Text(role.replaceFirstChar{it.uppercase()}+" account",modifier=Modifier.padding(horizontal=14.dp,vertical=6.dp),color=Navy,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelMedium)}
+   Button(onClick={showProfilePanel=false;page="Profile";load("Profile")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Default.Edit,null);Spacer(Modifier.width(8.dp));Text("View / edit profile")}
+   OutlinedButton(onClick={showProfilePanel=false;page="App settings";load("App settings")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp)){Icon(Icons.Default.Settings,null);Spacer(Modifier.width(8.dp));Text("App settings")}
+   OutlinedButton(onClick={showProfilePanel=false;api.clearSession();session=null;role="";profileAvatarUrl="";profileAvatarPath=""},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)){Icon(Icons.Default.Logout,null);Spacer(Modifier.width(8.dp));Text("Sign out")};Spacer(Modifier.height(10.dp))
+  }
+ }}
 }
 
 @Composable private fun DashboardMetric(label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier){
