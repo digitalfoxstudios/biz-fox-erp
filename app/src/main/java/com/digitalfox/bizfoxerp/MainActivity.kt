@@ -160,6 +160,8 @@ class MainActivity:ComponentActivity(){
  var deleteTable by remember{mutableStateOf("")}
  var expenseEntryDate by remember{mutableStateOf(LocalDate.now().toString())}
  var salaryTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var salaryGenerateTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var attendanceEditTarget by remember{mutableStateOf<JSONObject?>(null)}
  var salaryBasic by remember{mutableStateOf("0")}
  var salaryHra by remember{mutableStateOf("0")}
  var salaryAllowances by remember{mutableStateOf("0")}
