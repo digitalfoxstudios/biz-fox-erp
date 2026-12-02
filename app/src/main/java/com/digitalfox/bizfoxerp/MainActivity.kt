@@ -559,6 +559,23 @@ class MainActivity:ComponentActivity(){
      }else{
       OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
       OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
+
+      if(createMode=="task"){
+       Text("Link this task to a customer",color=Navy,fontWeight=FontWeight.SemiBold)
+       Text("Required so your team can identify who the work is for.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+       customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+        RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""})
+        Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(customer.optString("customer_code")+" · "+customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+       }}
+       if(selectedCustomerId.isNotBlank()){
+        Text("Work site (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().clickable{selectedSiteId=""},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId.isBlank(),onClick={selectedSiteId=""});Text("No specific work site")}
+        siteRows.filter{it.optString("customer_id")==selectedCustomerId}.forEach{site->Row(Modifier.fillMaxWidth().clickable{selectedSiteId=site.optString("id")}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+         RadioButton(selected=selectedSiteId==site.optString("id"),onClick={selectedSiteId=site.optString("id")})
+         Column{Text(site.optString("site_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(site.optString("site_address"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+        }}
+       }
+      }
       if(createMode=="complaint"&&role=="customer"){
        Text("Select work site",color=Navy,fontWeight=FontWeight.SemiBold)
        if(siteRows.isEmpty())Text("No saved work sites. Add one from Work Sites first.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
@@ -584,6 +601,7 @@ class MainActivity:ComponentActivity(){
       if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
+      if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
       if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
@@ -628,8 +646,15 @@ class MainActivity:ComponentActivity(){
          notice="Employee ${employee.optString("employee_code")} created successfully."
          employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
         }else if(createMode=="task"){
-         val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("created_by",s.userId)
+         val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("customer_id",selectedCustomerId).put("created_by",s.userId)
+         if(selectedSiteId.isNotBlank()){
+          val site=siteRows.firstOrNull{it.optString("id")==selectedSiteId&&it.optString("customer_id")==selectedCustomerId}?:throw IllegalStateException("Selected work site is not available for this customer.")
+          payload.put("site_id",selectedSiteId).put("site_address",site.optString("site_address")).put("site_contact_name",site.optString("contact_person")).put("site_contact_phone",site.optString("contact_phone"))
+          if(site.has("latitude"))payload.put("site_latitude",site.optDouble("latitude"))
+          if(site.has("longitude"))payload.put("site_longitude",site.optDouble("longitude"))
+         }
          api.insertRecord("tasks",payload,s)
+
         }else{
          val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category","General service").put("priority","normal").put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
          if(role=="customer"){
