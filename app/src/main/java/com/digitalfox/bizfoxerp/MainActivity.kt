@@ -796,12 +796,24 @@ class MainActivity:ComponentActivity(){
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My complaints",Icons.Default.SupportAgent,Modifier.weight(1f)){page="My Complaints";load("My Complaints")};DashboardAction("Invoices",Icons.Default.ReceiptLong,Modifier.weight(1f)){page="Invoices";load("Invoices")}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Quotations",Icons.Default.RequestQuote,Modifier.weight(1f)){page="Quotations";load("Quotations")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
      if(page=="Expenses"&&role=="staff")item{
+      val reportEntries=rows.filter{it.optString("status")=="draft"&&runCatching{val d=LocalDate.parse(it.optString("expense_date"));!d.isBefore(LocalDate.parse(expenseReportFrom))&&!d.isAfter(LocalDate.parse(expenseReportTo))}.getOrDefault(false)}
+      val travelTotal=reportEntries.filter{it.optString("expense_type").contains("travel",true)}.sumOf{it.optDouble("amount")}
+      val materialTotal=reportEntries.filter{it.optString("expense_type").contains("material",true)}.sumOf{it.optDouble("amount")}
+      val otherTotal=reportEntries.filter{!it.optString("expense_type").contains("travel",true)&&!it.optString("expense_type").contains("material",true)}.sumOf{it.optDouble("amount")}
+      val reportTotal=reportEntries.sumOf{it.optDouble("amount")}
       Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Submit expense report",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
         Text("Choose a date range. Unsubmitted daily entries in this period will be grouped into one reimbursement report.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(expenseReportFrom,{expenseReportFrom=it},label={Text("From date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(expenseReportTo,{expenseReportTo=it},label={Text("To date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+         ExpenseSummaryTile("Travel",travelTotal,Modifier.weight(1f),Blue)
+         ExpenseSummaryTile("Material",materialTotal,Modifier.weight(1f),Orange)
+         ExpenseSummaryTile("Other",otherTotal,Modifier.weight(1f),Teal)
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(12.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("TOTAL EXPENSES",color=Color(0xFFDCE6F5),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall);Text(reportEntries.size.toString()+" unsubmitted entries",color=Color(0xFFDCE6F5),style=MaterialTheme.typography.bodySmall)};Text("₹"+String.format(java.util.Locale.US,"%,.2f",reportTotal),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)}}
+
         Button(enabled=!loading,onClick={
          val s=session?:return@Button
          scope.launch{loading=true;error="";try{
