@@ -587,7 +587,7 @@ class MainActivity:ComponentActivity(){
        Text("Select customer",color=Navy,fontWeight=FontWeight.SemiBold)
        customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
         RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""})
-        Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(customer.optString("customer_code")+" · "+customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+        Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);if(customer.optString("phone").isNotBlank())Text(customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
        }}
        if(selectedCustomerId.isNotBlank()){
         Text("Work site (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
@@ -876,7 +876,7 @@ class MainActivity:ComponentActivity(){
           if(role=="admin")TextButton(onClick={attendanceEditTarget=row;attendanceStatus=row.optString("status").ifBlank{"present"}}){Text("Correct attendance")}
          }
          if(page=="Leave Requests"){
-          Text("Employee: "+row.optString("_employee_name").ifBlank{row.optString("employee_id")},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+          Text("Employee: "+row.optString("_employee_name").ifBlank{"Employee name unavailable"},color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text(row.optString("leave_type")+" · "+displayBizDate(row.optString("start_date"),dateFormat)+" to "+displayBizDate(row.optString("end_date"),dateFormat),color=Navy,fontWeight=FontWeight.SemiBold)
           Text(row.optString("reason"),color=Color.Gray)
           Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="approved")Teal else Orange,fontWeight=FontWeight.Bold)
