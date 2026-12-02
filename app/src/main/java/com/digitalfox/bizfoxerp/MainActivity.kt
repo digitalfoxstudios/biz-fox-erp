@@ -801,7 +801,7 @@ class MainActivity:ComponentActivity(){
           Text("Monthly fixed salary: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("base_salary")+row.optDouble("hra")+row.optDouble("other_allowances")),color=Navy,fontWeight=FontWeight.Bold)
           Text("Basic ₹"+row.optString("base_salary")+" · HRA ₹"+row.optString("hra")+" · Allowances ₹"+row.optString("other_allowances"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-           TextButton(onClick={salaryTarget=row;salaryBasic=row.optString("base_salary","0");salaryHra=row.optString("hra","0");salaryAllowances=row.optString("other_allowances","0");salaryFixedDeductions=row.optString("default_deductions","0")}){Text("Edit salary")}
+           TextButton(onClick={salaryTarget=row;salaryBasic=row.optString("base_salary","0");salaryHra=row.optString("hra","0");salaryAllowances=row.optString("other_allowances","0");salaryFixedDeductions=row.optString("default_deductions","0");salaryWorkingDays=row.optString("standard_working_days","26")}){Text("Edit salary")}
            TextButton(onClick={salaryGenerateTarget=row;salaryMonth=LocalDate.now().withDayOfMonth(1).toString();salaryWorkingDays=row.optString("standard_working_days","26");salaryPayableDays=salaryWorkingDays;salaryPaidLeaveDays="0";salaryIncentive="0";salaryDeduction=row.optString("default_deductions","0")}){Text("Generate payroll")}
           }
          }
@@ -821,7 +821,7 @@ class MainActivity:ComponentActivity(){
          }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(page=="Employees"&&role=="admin")TextButton(onClick={scope.launch{try{val s=session?:return@launch;val existing=api.loadWorkspace(s,"Salary Management","admin").firstOrNull{it.optString("employee_id")==row.optString("id")};salaryTarget=existing?:JSONObject().put("employee_id",row.optString("id"));salaryBasic=salaryTarget!!.optString("base_salary","0");salaryHra=salaryTarget!!.optString("hra","0");salaryAllowances=salaryTarget!!.optString("other_allowances","0");salaryFixedDeductions=salaryTarget!!.optString("default_deductions","0")}catch(e:Exception){error=e.message?: "Could not load salary profile."}}}){Icon(Icons.Default.Payments,null);Text("Manage salary")}
+          if(page=="Employees"&&role=="admin")TextButton(onClick={scope.launch{try{val s=session?:return@launch;val existing=api.loadWorkspace(s,"Salary Management","admin").firstOrNull{it.optString("employee_id")==row.optString("id")};salaryTarget=existing?:JSONObject().put("employee_id",row.optString("id"));salaryBasic=salaryTarget!!.optString("base_salary","0");salaryHra=salaryTarget!!.optString("hra","0");salaryAllowances=salaryTarget!!.optString("other_allowances","0");salaryFixedDeductions=salaryTarget!!.optString("default_deductions","0");salaryWorkingDays=salaryTarget!!.optString("standard_working_days","26")}catch(e:Exception){error=e.message?: "Could not load salary profile."}}}){Icon(Icons.Default.Payments,null);Text("Manage salary")}
          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
            OutlinedButton(onClick={
             val lat=row.optString("latitude");val lon=row.optString("longitude")
