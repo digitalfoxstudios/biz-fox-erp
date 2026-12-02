@@ -563,6 +563,7 @@ class MainActivity:ComponentActivity(){
 
       if(createMode=="task"){
        Text("Link this task to a customer",color=Navy,fontWeight=FontWeight.SemiBold)
+       if(customerOptions.isEmpty())Text("No customers found. Add a customer first, then create the task.",color=Orange,style=MaterialTheme.typography.bodySmall)
        Text("Required so your team can identify who the work is for.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
        customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
         RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""})
@@ -815,7 +816,7 @@ class MainActivity:ComponentActivity(){
      else{
       items(if(page=="Expenses"&&expenseFilterReportId.isNotBlank())rows.filter{it.optString("expense_report_id")==expenseFilterReportId}else rows){row->
        val heading=when(page){"Attendance","Leave Requests","Salary Management","Salary","Salary Payments"->row.optString("_employee_name").ifBlank{row.optString("full_name")}.ifBlank{"Employee"};else->listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"}
-       val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
+       val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").takeUnless{it=="null"}.orEmpty().ifBlank{row.optString("status").takeUnless{it=="null"}.orEmpty()}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
