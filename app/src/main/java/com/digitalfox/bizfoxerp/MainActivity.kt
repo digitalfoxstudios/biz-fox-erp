@@ -149,6 +149,12 @@ class MainActivity:ComponentActivity(){
  var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
  var showProfilePanel by remember{mutableStateOf(false)}
  var expenseTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var expenseIsComplaint by remember{mutableStateOf(false)}
+ var expenseReportFrom by remember{mutableStateOf(LocalDate.now().withDayOfMonth(1).toString())}
+ var expenseReportTo by remember{mutableStateOf(LocalDate.now().toString())}
+ var expensePayTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var expensePaymentMethod by remember{mutableStateOf("Bank transfer")}
+ var expensePaymentReference by remember{mutableStateOf("")}
  var deleteTarget by remember{mutableStateOf<JSONObject?>(null)}
  var deleteTable by remember{mutableStateOf("")}
  var expenseType by remember{mutableStateOf("travel")}
@@ -358,7 +364,7 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses")
+   "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
    "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Attendance","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
@@ -815,6 +821,7 @@ class MainActivity:ComponentActivity(){
          if(role=="staff"&&page=="My Tasks"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
+         if(role=="staff"&&page=="My Tasks")TextButton(onClick={expenseTarget=row;expenseIsComplaint=false;expenseType="travel";expenseDescription="";expenseAmount="";expenseVendor="";expenseQuantity="";expenseUnit="";expenseTravelMode="Two-wheeler";expenseFrom="";expenseTo="";expenseDistance="";expenseReceipt=null}){Icon(Icons.Default.ReceiptLong,null);Text("Add expense")}
          if(role=="admin"&&page in listOf("Complaints","Tasks & Work","Quotations","Invoices"))TextButton(onClick={deleteTarget=row;deleteTable=when(page){"Complaints"->"grievances";"Tasks & Work"->"tasks";"Quotations"->"quotations";else->"invoices"}}){Icon(Icons.Default.Delete,null);Text("Delete record")}
          if((page=="Complaints"||page=="Tasks & Work")&&role=="admin"){
           TextButton(onClick={
@@ -824,7 +831,7 @@ class MainActivity:ComponentActivity(){
          }
          if(page=="Complaints"&&role=="staff"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=true}){Text("Submit completion report")}
-          TextButton(onClick={expenseTarget=row;expenseType="travel";expenseDescription="";expenseAmount="";expenseVendor="";expenseQuantity="";expenseUnit="";expenseTravelMode="Two-wheeler";expenseFrom="";expenseTo="";expenseDistance=""}){Icon(Icons.Default.ReceiptLong,null);Text("Add travel / material expense")}
+          TextButton(onClick={expenseTarget=row;expenseIsComplaint=true;expenseType="travel";expenseDescription="";expenseAmount="";expenseVendor="";expenseQuantity="";expenseUnit="";expenseTravelMode="Two-wheeler";expenseFrom="";expenseTo="";expenseDistance="";expenseReceipt=null}){Icon(Icons.Default.ReceiptLong,null);Text("Add expense")}
          }
         }
        }
@@ -974,10 +981,11 @@ class MainActivity:ComponentActivity(){
   }){Text("Save changes")}},dismissButton={TextButton(onClick={editGenericRecord=null}){Text("Cancel")}})
  }
  if(expenseTarget!=null){
-  val complaint=expenseTarget!!
-  AlertDialog(onDismissRequest={expenseTarget=null},title={Text("Complaint expense",color=Navy,fontWeight=FontWeight.Bold)},text={
+  val assignment=expenseTarget!!
+  val assignmentLabel=if(expenseIsComplaint)"Complaint: "+assignment.optString("tracking_number")+" · "+assignment.optString("subject") else "Task: "+assignment.optString("title")
+  AlertDialog(onDismissRequest={expenseTarget=null},title={Text("Daily assignment expense",color=Navy,fontWeight=FontWeight.Bold)},text={
    Column(Modifier.heightIn(max=520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    Text("Complaint: "+complaint.optString("tracking_number")+" · "+complaint.optString("subject"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    Text(assignmentLabel,color=Color.Gray,style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=expenseType=="travel",onClick={expenseType="travel"},label={Text("Travel")});FilterChip(selected=expenseType=="material",onClick={expenseType="material"},label={Text("Material")})}
     if(expenseType=="travel"){
      OutlinedTextField(expenseTravelMode,{expenseTravelMode=it},label={Text("Travel mode")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -992,7 +1000,7 @@ class MainActivity:ComponentActivity(){
     OutlinedTextField(expenseDescription,{expenseDescription=it},label={Text("Expense details")},minLines=2,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(expenseAmount,{expenseAmount=it},label={Text("Amount (₹)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
     OutlinedButton(onClick={expenseReceiptPicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.AttachFile,null);Spacer(Modifier.width(8.dp));Text(if(expenseReceipt==null)"Attach receipt photo (optional)" else "Receipt attached · Change photo")}
-    Text("Your claim will be sent to the manager for review.",color=Teal,style=MaterialTheme.typography.bodySmall)
+    Text("This entry will be saved in your daily expense register. Submit a date-range report when ready.",color=Teal,style=MaterialTheme.typography.bodySmall)
    }
   },confirmButton={TextButton(enabled=!loading&&expenseDescription.isNotBlank()&&(expenseAmount.toDoubleOrNull()?:0.0)>0,onClick={
    val s=session?:return@TextButton
@@ -1000,8 +1008,8 @@ class MainActivity:ComponentActivity(){
    scope.launch{try{
     val org=api.organizationId(s)
     val expenseId=java.util.UUID.randomUUID().toString();val receipt=expenseReceipt;val receiptPath=if(receipt!=null)org+"/expenses/"+expenseId+"/"+s.userId+"/receipt.jpg" else null
-    val payload=JSONObject().put("id",expenseId).put("organization_id",org).put("task_id",JSONObject.NULL).put("grievance_id",complaint.getString("id")).put("submitted_by",s.userId).put("expense_date",LocalDate.now().toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("receipt_paths",if(receiptPath==null)JSONArray() else JSONArray().put(receiptPath)).put("status","pending_review")
-    val inserted=api.insertRecord("task_expenses",payload,s);if(inserted.length()==0)throw IllegalStateException("Expense claim was not saved.");if(receipt!=null&&receiptPath!=null)api.uploadImage("task-expenses",receiptPath,receipt,s);expenseTarget=null;expenseReceipt=null;notice="Expense submitted for manager approval.";load("Complaints")
+    val payload=JSONObject().put("id",expenseId).put("organization_id",org).put("task_id",if(expenseIsComplaint)JSONObject.NULL else assignment.getString("id")).put("grievance_id",if(expenseIsComplaint)assignment.getString("id") else JSONObject.NULL).put("submitted_by",s.userId).put("expense_date",LocalDate.now().toString()).put("expense_type",expenseType).put("description",expenseDescription.trim()).put("vendor_name",expenseVendor.trim().ifBlank{JSONObject.NULL}).put("quantity",expenseQuantity.toDoubleOrNull()?:JSONObject.NULL).put("unit",expenseUnit.trim().ifBlank{JSONObject.NULL}).put("amount",expenseAmount.toDouble()).put("travel_mode",if(expenseType=="travel")expenseTravelMode else JSONObject.NULL).put("from_location",expenseFrom.trim().ifBlank{JSONObject.NULL}).put("to_location",expenseTo.trim().ifBlank{JSONObject.NULL}).put("distance_km",expenseDistance.toDoubleOrNull()?:JSONObject.NULL).put("receipt_paths",if(receiptPath==null)JSONArray() else JSONArray().put(receiptPath)).put("status","draft")
+    val inserted=api.insertRecord("task_expenses",payload,s);if(inserted.length()==0)throw IllegalStateException("Expense claim was not saved.");if(receipt!=null&&receiptPath!=null)api.uploadImage("task-expenses",receiptPath,receipt,s);expenseTarget=null;expenseReceipt=null;notice="Daily expense saved. Include it in your next date-range report.";load("Expenses")
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
