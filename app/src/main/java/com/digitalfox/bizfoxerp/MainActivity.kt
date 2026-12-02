@@ -174,6 +174,7 @@ class MainActivity:ComponentActivity(){
  var salaryPayTarget by remember{mutableStateOf<JSONObject?>(null)}
  var salaryPaymentMethod by remember{mutableStateOf("Bank transfer")}
  var salaryPaymentReference by remember{mutableStateOf("")}
+ var salaryPaymentDate by remember{mutableStateOf(LocalDate.now().toString())}
  var leaveStartDate by remember{mutableStateOf(LocalDate.now().toString())}
  var leaveEndDate by remember{mutableStateOf(LocalDate.now().toString())}
  var leaveType by remember{mutableStateOf("Casual")}
@@ -389,7 +390,7 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
+"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
 "staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
@@ -803,12 +804,14 @@ class MainActivity:ComponentActivity(){
            TextButton(onClick={salaryGenerateTarget=row;salaryMonth=LocalDate.now().withDayOfMonth(1).toString();salaryWorkingDays="26";salaryPayableDays="26";salaryIncentive="0";salaryDeduction=row.optString("fixed_deductions","0")}){Text("Generate payroll")}
           }
          }
-         if(page=="Salary"){
+         if(page=="Salary"||page=="Salary Payments"){
           Text("Salary period: "+displayBizDate(row.optString("salary_month"),"MMM yyyy"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Net payable: ₹"+String.format(java.util.Locale.US,"%.2f",row.optDouble("net_amount")),color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
           Text("Gross ₹"+row.optString("gross_amount")+" · Deductions ₹"+row.optString("deduction_amount"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)
           Text("Status: "+row.optString("status").uppercase(),color=if(row.optString("status")=="paid")Teal else Orange,fontWeight=FontWeight.Bold)
           if(row.optString("status")=="paid")Text("Paid "+row.optString("payment_date")+" via "+row.optString("payment_method")+" · "+row.optString("payment_reference"),color=Teal,style=MaterialTheme.typography.bodySmall)
+          if(role=="admin"&&row.optString("status")=="draft")TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("salary_payments",row.getString("id"),JSONObject().put("status","approved").put("approved_by",s.userId),s);notice="Payroll approved.";load("Salary Payments")}catch(e:Exception){error=e.message?: "Could not approve payroll."}}}){Text("Approve payroll")}
+          if(role=="admin"&&row.optString("status")=="approved")TextButton(onClick={salaryPayTarget=row;salaryPaymentReference="";salaryPaymentMethod="Bank transfer";salaryPaymentDate=LocalDate.now().toString()}){Text("Record payment")}
          }
          if(page=="Work Sites"){
           val contact=row.optString("contact_person");val phone=row.optString("contact_phone");val designation=row.optString("contact_designation")
