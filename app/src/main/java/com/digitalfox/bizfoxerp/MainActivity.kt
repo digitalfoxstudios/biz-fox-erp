@@ -770,7 +770,7 @@ class MainActivity:ComponentActivity(){
      }else if(rows.isEmpty()&&!loading){item{Card(colors=CardDefaults.cardColors(containerColor=Color.White)){Text("No records found.",Modifier.padding(22.dp),color=Color.Gray)}}}
      else{
       items(if(page=="Expenses"&&expenseFilterReportId.isNotBlank())rows.filter{it.optString("expense_report_id")==expenseFilterReportId}else rows){row->
-       val heading=listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"
+       val heading=when(page){"Attendance","Leave Requests","Salary Management","Salary","Salary Payments"->row.optString("_employee_name").ifBlank{row.optString("full_name")}.ifBlank{"Employee"};else->listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name"),row.optString("tracking_number")).firstOrNull{it.isNotBlank()} ?: "Record"}
        val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else row.optString("description").ifBlank{row.optString("status")}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
@@ -820,7 +820,7 @@ class MainActivity:ComponentActivity(){
          }
          Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
           OutlinedButton(onClick={selectedRecord=row},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Visibility,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("View details")}
-          if(page=="Employees"&&role=="admin")TextButton(onClick={salaryTarget=JSONObject().put("employee_id",row.optString("id"));salaryBasic="0";salaryHra="0";salaryAllowances="0";salaryFixedDeductions="0"}){Icon(Icons.Default.Payments,null);Text("Set salary")}
+          if(page=="Employees"&&role=="admin")TextButton(onClick={scope.launch{try{val s=session?:return@launch;val existing=api.loadWorkspace(s,"Salary Management","admin").firstOrNull{it.optString("employee_id")==row.optString("id")};salaryTarget=existing?:JSONObject().put("employee_id",row.optString("id"));salaryBasic=salaryTarget!!.optString("basic_salary","0");salaryHra=salaryTarget!!.optString("hra","0");salaryAllowances=salaryTarget!!.optString("allowances","0");salaryFixedDeductions=salaryTarget!!.optString("fixed_deductions","0")}catch(e:Exception){error=e.message?: "Could not load salary profile."}}}){Icon(Icons.Default.Payments,null);Text("Manage salary")}
          if(page=="Work Sites"&&row.optString("site_address").isNotBlank()){
            OutlinedButton(onClick={
             val lat=row.optString("latitude");val lon=row.optString("longitude")
@@ -985,7 +985,7 @@ class MainActivity:ComponentActivity(){
        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         Text("Manual attendance entry",color=Navy,fontWeight=FontWeight.Bold)
         var employeeMenu by remember{mutableStateOf(false)}
-        Box{OutlinedButton(onClick={employeeMenu=true},modifier=Modifier.fillMaxWidth()){Text(employeeRows.firstOrNull{it.optString("id")==attendanceEmployeeId}?.optString("full_name")?:"Select employee");Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+        Box{OutlinedButton(onClick={employeeMenu=true;if(employeeRows.isEmpty())scope.launch{try{employeeRows=api.loadWorkspace(session!!,"Employees","admin")}catch(e:Exception){error=e.message?: "Could not load employees"}}},modifier=Modifier.fillMaxWidth()){Text(employeeRows.firstOrNull{it.optString("id")==attendanceEmployeeId}?.optString("full_name")?:"Select employee");Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
          DropdownMenu(expanded=employeeMenu,onDismissRequest={employeeMenu=false}){employeeRows.filter{it.optString("employment_status")=="active"}.forEach{e->DropdownMenuItem(text={Text(e.optString("full_name")+" · "+e.optString("employee_code"))},onClick={attendanceEmployeeId=e.optString("id");employeeMenu=false})}}
         }
         OutlinedTextField(attendanceDate,{attendanceDate=it},label={Text("Attendance date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
