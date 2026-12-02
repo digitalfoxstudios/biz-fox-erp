@@ -146,6 +146,8 @@ class MainActivity:ComponentActivity(){
  var profilePhotoBytes by remember{mutableStateOf<ByteArray?>(null)}
  var showProfilePanel by remember{mutableStateOf(false)}
  var expenseTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var deleteTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var deleteTable by remember{mutableStateOf("")}
  var expenseType by remember{mutableStateOf("travel")}
  var expenseDescription by remember{mutableStateOf("")}
  var expenseAmount by remember{mutableStateOf("")}
@@ -801,6 +803,7 @@ class MainActivity:ComponentActivity(){
          if(role=="staff"&&page=="My Tasks"){
           TextButton(onClick={reportTask=row;reportText="";reportIsComplaint=false}){Text("Submit work report")}
          }
+         if(page=="Complaints"&&role=="admin")TextButton(onClick={deleteTarget=row;deleteTable="grievances"}){Icon(Icons.Default.Delete,null);Text("Delete complaint")}
          if((page=="Complaints"||page=="Tasks & Work")&&role=="admin"){
           TextButton(onClick={
            val s=session?:return@TextButton
@@ -941,8 +944,11 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
     OutlinedTextField(editGenericField1,{editGenericField1=it},label={Text(when(page){"Employees"->"Employee name";"Tasks & Work"->"Task title";else->"Complaint subject"})},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editGenericField2,{editGenericField2=it},label={Text(if(page=="Employees")"Designation" else "Description")},minLines=if(page=="Employees")1 else 2,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(editGenericField3,{editGenericField3=it},label={Text(if(page=="Employees")"Employment status" else "Status")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    Text("Use a valid status already supported by your company workflow.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    val statusOptions=when(page){"Employees"->listOf("active","on_leave","suspended","separated");"Tasks & Work"->listOf("pending","in_progress","completed","cancelled");else->listOf("received","assigned","in_progress","resolved","closed","cancelled")}
+    var statusMenuOpen by remember(editGenericRecord){mutableStateOf(false)}
+    Box{OutlinedButton(onClick={statusMenuOpen=true},modifier=Modifier.fillMaxWidth()){Text("Status: "+editGenericField3.replace("_"," ").uppercase());Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+     DropdownMenu(expanded=statusMenuOpen,onDismissRequest={statusMenuOpen=false}){statusOptions.forEach{option->DropdownMenuItem(text={Text(option.replace("_"," ").replaceFirstChar{it.uppercase()})},onClick={editGenericField3=option;statusMenuOpen=false})}}
+    }
    }
   },confirmButton={TextButton(enabled=!loading&&editGenericField1.isNotBlank(),onClick={
    val s=session?:return@TextButton
@@ -985,6 +991,7 @@ class MainActivity:ComponentActivity(){
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Submit claim")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
+ if(deleteTarget!=null){val target=deleteTarget!!;AlertDialog(onDismissRequest={deleteTarget=null},title={Text("Delete complaint?")},text={Text("This permanently deletes complaint "+target.optString("tracking_number")+". Related expense records may also be deleted. This cannot be undone.")},confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.deleteRecord(deleteTable,target.getString("id"),s);deleteTarget=null;notice="Complaint deleted.";load("Complaints")}catch(e:Exception){error=e.message?: "Delete failed."};loading=false}}){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={deleteTarget=null}){Text("Cancel")}})}
  if(selectedRecord!=null){
   val record=selectedRecord!!
   AlertDialog(onDismissRequest={selectedRecord=null},title={Text("Record details",color=Navy,fontWeight=FontWeight.Bold)},text={
