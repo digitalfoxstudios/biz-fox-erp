@@ -1118,6 +1118,70 @@ class MainActivity:ComponentActivity(){
    }
   }){Text("Save changes")}},dismissButton={TextButton(onClick={editGenericRecord=null}){Text("Cancel")}})
  }
+
+ if(salaryTarget!=null){
+  val target=salaryTarget!!
+  AlertDialog(onDismissRequest={salaryTarget=null},title={Text("Employee salary structure",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text("Monthly fixed components in INR",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(salaryBasic,{salaryBasic=it},label={Text("Basic salary (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryHra,{salaryHra=it},label={Text("House rent allowance (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryAllowances,{salaryAllowances=it},label={Text("Other fixed allowances (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryFixedDeductions,{salaryFixedDeductions=it},label={Text("Fixed monthly deductions (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Text("Gross monthly: ₹"+String.format(java.util.Locale.US,"%.2f",(salaryBasic.toDoubleOrNull()?:0.0)+(salaryHra.toDoubleOrNull()?:0.0)+(salaryAllowances.toDoubleOrNull()?:0.0)),color=Navy,fontWeight=FontWeight.Bold)
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{
+   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",target.optString("employee_id").ifBlank{target.optString("id")}).put("basic_salary",salaryBasic.toDouble()).put("hra",salaryHra.toDouble()).put("allowances",salaryAllowances.toDouble()).put("fixed_deductions",salaryFixedDeductions.toDouble()).put("effective_from",LocalDate.now().toString()).put("active",true).put("created_by",s.userId)
+   if(target.has("employee_id"))api.updateRecord("employee_salary_profiles",target.getString("id"),payload,s) else api.insertRecord("employee_salary_profiles",payload,s)
+   salaryTarget=null;notice="Salary structure saved.";load("Salary Management")
+  }catch(e:Exception){error=e.message?: "Could not save salary structure."};loading=false}}){Text("Save salary")}},dismissButton={TextButton(onClick={salaryTarget=null}){Text("Cancel")}})
+ }
+ if(salaryGenerateTarget!=null){
+  val profile=salaryGenerateTarget!!
+  AlertDialog(onDismissRequest={salaryGenerateTarget=null},title={Text("Generate monthly payroll",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text("Monthly salary: ₹"+String.format(java.util.Locale.US,"%.2f",profile.optDouble("basic_salary")+profile.optDouble("hra")+profile.optDouble("allowances")),color=Navy,fontWeight=FontWeight.Bold)
+    OutlinedTextField(salaryMonth,{salaryMonth=it},label={Text("Payroll month (YYYY-MM-01)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryWorkingDays,{salaryWorkingDays=it},label={Text("Working days in month")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryPayableDays,{salaryPayableDays=it},label={Text("Payable days (attendance + paid leave)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryIncentive,{salaryIncentive=it},label={Text("Incentive / overtime (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryDeduction,{salaryDeduction=it},label={Text("Total deductions (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Text("Payroll is prorated using payable days ÷ working days. Verify attendance and approved leave before generation.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{
+   val month=LocalDate.parse(salaryMonth);require(month.dayOfMonth==1){"Use the first day of the payroll month."}
+   val working=salaryWorkingDays.toDouble();val payable=salaryPayableDays.toDouble();require(working>0&&payable>=0&&payable<=working){"Payable days must be between zero and working days."}
+   val ratio=payable/working;val basic=profile.optDouble("basic_salary")*ratio;val hra=profile.optDouble("hra")*ratio;val allowances=profile.optDouble("allowances")*ratio;val incentive=salaryIncentive.toDouble();val deductions=salaryDeduction.toDouble();val gross=basic+hra+allowances+incentive;val net=(gross-deductions).coerceAtLeast(0.0)
+   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",profile.getString("employee_id")).put("salary_profile_id",profile.getString("id")).put("salary_month",month.toString()).put("working_days",working).put("payable_days",payable).put("present_days",payable).put("basic_amount",basic).put("hra_amount",hra).put("allowance_amount",allowances).put("incentive_amount",incentive).put("deduction_amount",deductions).put("gross_amount",gross).put("net_amount",net).put("status","draft").put("generated_by",s.userId)
+   api.insertRecord("salary_payments",payload,s);salaryGenerateTarget=null;notice="Monthly payroll generated for approval.";load("Salary Payments")
+  }catch(e:Exception){error=e.message?: "Could not generate payroll."};loading=false}}){Text("Generate payroll")}},dismissButton={TextButton(onClick={salaryGenerateTarget=null}){Text("Cancel")}})
+ }
+ if(salaryPayTarget!=null){
+  val payroll=salaryPayTarget!!
+  AlertDialog(onDismissRequest={salaryPayTarget=null},title={Text("Record salary payment",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text("Net salary: ₹"+String.format(java.util.Locale.US,"%.2f",payroll.optDouble("net_amount")),color=Navy,fontWeight=FontWeight.Bold)
+    OutlinedTextField(salaryPaymentDate,{salaryPaymentDate=it},label={Text("Payment date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    var methodMenu by remember{mutableStateOf(false)}
+    Box{OutlinedButton(onClick={methodMenu=true},modifier=Modifier.fillMaxWidth()){Text(salaryPaymentMethod);Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+     DropdownMenu(expanded=methodMenu,onDismissRequest={methodMenu=false}){listOf("Bank transfer","UPI","Cash","Cheque").forEach{m->DropdownMenuItem(text={Text(m)},onClick={salaryPaymentMethod=m;methodMenu=false})}}
+    }
+    OutlinedTextField(salaryPaymentReference,{salaryPaymentReference=it},label={Text("UTR / transaction reference")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{api.updateRecord("salary_payments",payroll.getString("id"),JSONObject().put("status","paid").put("payment_date",LocalDate.parse(salaryPaymentDate).toString()).put("payment_method",salaryPaymentMethod).put("payment_reference",salaryPaymentReference.trim().ifBlank{JSONObject.NULL}).put("paid_by",s.userId),s);salaryPayTarget=null;notice="Salary payment recorded.";load("Salary Payments")}catch(e:Exception){error=e.message?: "Could not record salary payment."};loading=false}}){Text("Confirm paid")}},dismissButton={TextButton(onClick={salaryPayTarget=null}){Text("Cancel")}})
+ }
+ if(attendanceEditTarget!=null){
+  val attendance=attendanceEditTarget!!
+  AlertDialog(onDismissRequest={attendanceEditTarget=null},title={Text("Correct attendance",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(attendance.optString("_employee_name")+" · "+attendance.optString("attendance_date"),color=Color.Gray)
+    var statusMenu by remember{mutableStateOf(false)}
+    Box{OutlinedButton(onClick={statusMenu=true},modifier=Modifier.fillMaxWidth()){Text(attendanceStatus.replace("_"," ").uppercase());Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
+     DropdownMenu(expanded=statusMenu,onDismissRequest={statusMenu=false}){listOf("present","absent","half_day","leave","holiday","weekly_off","late").forEach{v->DropdownMenuItem(text={Text(v.replace("_"," ").uppercase())},onClick={attendanceStatus=v;statusMenu=false})}}
+    }
+   }
+  },confirmButton={TextButton(onClick={val s=session?:return@TextButton;scope.launch{try{api.updateRecord("attendance_records",attendance.getString("id"),JSONObject().put("status",attendanceStatus).put("admin_remarks","Corrected by admin").put("updated_at",Instant.now().toString()),s);attendanceEditTarget=null;notice="Attendance corrected.";load("Attendance")}catch(e:Exception){error=e.message?: "Could not update attendance."}}}){Text("Save changes")}},dismissButton={TextButton(onClick={attendanceEditTarget=null}){Text("Cancel")}})
+ }
  if(expensePayTarget!=null){
   val report=expensePayTarget!!
   AlertDialog(onDismissRequest={expensePayTarget=null},title={Text("Record reimbursement",color=Navy,fontWeight=FontWeight.Bold)},text={
