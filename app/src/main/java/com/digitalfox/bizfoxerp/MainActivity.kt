@@ -169,6 +169,7 @@ class MainActivity:ComponentActivity(){
  var salaryMonth by remember{mutableStateOf(LocalDate.now().withDayOfMonth(1).toString())}
  var salaryWorkingDays by remember{mutableStateOf("26")}
  var salaryPayableDays by remember{mutableStateOf("26")}
+ var salaryPaidLeaveDays by remember{mutableStateOf("0")}
  var salaryIncentive by remember{mutableStateOf("0")}
  var salaryDeduction by remember{mutableStateOf("0")}
  var salaryPayTarget by remember{mutableStateOf<JSONObject?>(null)}
@@ -1144,6 +1145,16 @@ class MainActivity:ComponentActivity(){
     OutlinedTextField(salaryMonth,{salaryMonth=it},label={Text("Payroll month (YYYY-MM-01)")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(salaryWorkingDays,{salaryWorkingDays=it},label={Text("Working days in month")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(salaryPayableDays,{salaryPayableDays=it},label={Text("Payable days (attendance + paid leave)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(salaryPaidLeaveDays,{salaryPaidLeaveDays=it},label={Text("Paid leave days included")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedButton(onClick={val s=session?:return@OutlinedButton;scope.launch{try{
+     val month=LocalDate.parse(salaryMonth);val end=month.withDayOfMonth(month.lengthOfMonth())
+     val attendance=api.loadWorkspace(s,"Attendance","admin").filter{it.optString("employee_id")==profile.optString("employee_id")&&runCatching{val d=LocalDate.parse(it.optString("attendance_date"));!d.isBefore(month)&&!d.isAfter(end)}.getOrDefault(false)}
+     val attended=attendance.sumOf{when(it.optString("status")){"present","late"->1.0;"half_day"->0.5;else->0.0}}
+     val leaves=api.loadWorkspace(s,"Leave Requests","admin").filter{it.optString("employee_id")==profile.optString("employee_id")&&it.optString("status")=="approved"&&it.optString("leave_type").lowercase()!="unpaid"}
+     val paidLeave=leaves.sumOf{try{val start=maxOf(LocalDate.parse(it.getString("start_date")),month);val finish=minOf(LocalDate.parse(it.getString("end_date")),end);if(finish.isBefore(start))0.0 else (java.time.temporal.ChronoUnit.DAYS.between(start,finish)+1).toDouble()}catch(_:Exception){0.0}}
+     salaryPaidLeaveDays=paidLeave.toString();salaryPayableDays=(attended+paidLeave).toString();notice="Attendance and approved paid leave totals loaded."
+    }catch(e:Exception){error=e.message?: "Could not calculate payable days."}}}){Text("Calculate from attendance and approved leave")}
+
     OutlinedTextField(salaryIncentive,{salaryIncentive=it},label={Text("Incentive / overtime (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(salaryDeduction,{salaryDeduction=it},label={Text("Total deductions (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
     Text("Payroll is prorated using payable days ÷ working days. Verify attendance and approved leave before generation.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
@@ -1151,8 +1162,9 @@ class MainActivity:ComponentActivity(){
   },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;scope.launch{loading=true;try{
    val month=LocalDate.parse(salaryMonth);require(month.dayOfMonth==1){"Use the first day of the payroll month."}
    val working=salaryWorkingDays.toDouble();val payable=salaryPayableDays.toDouble();require(working>0&&payable>=0&&payable<=working){"Payable days must be between zero and working days."}
+   val paidLeave=salaryPaidLeaveDays.toDouble();require(paidLeave>=0&&paidLeave<=payable){"Paid leave days must be within payable days."}
    val ratio=payable/working;val basic=profile.optDouble("basic_salary")*ratio;val hra=profile.optDouble("hra")*ratio;val allowances=profile.optDouble("allowances")*ratio;val incentive=salaryIncentive.toDouble();val deductions=salaryDeduction.toDouble();val gross=basic+hra+allowances+incentive;val net=(gross-deductions).coerceAtLeast(0.0)
-   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",profile.getString("employee_id")).put("salary_profile_id",profile.getString("id")).put("salary_month",month.toString()).put("working_days",working).put("payable_days",payable).put("present_days",payable).put("basic_amount",basic).put("hra_amount",hra).put("allowance_amount",allowances).put("incentive_amount",incentive).put("deduction_amount",deductions).put("gross_amount",gross).put("net_amount",net).put("status","draft").put("generated_by",s.userId)
+   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",profile.getString("employee_id")).put("salary_profile_id",profile.getString("id")).put("salary_month",month.toString()).put("working_days",working).put("payable_days",payable).put("paid_leave_days",paidLeave).put("present_days",(payable-paidLeave).coerceAtLeast(0.0)).put("basic_amount",basic).put("hra_amount",hra).put("allowance_amount",allowances).put("incentive_amount",incentive).put("deduction_amount",deductions).put("gross_amount",gross).put("net_amount",net).put("status","draft").put("generated_by",s.userId)
    api.insertRecord("salary_payments",payload,s);salaryGenerateTarget=null;notice="Monthly payroll generated for approval.";load("Salary Payments")
   }catch(e:Exception){error=e.message?: "Could not generate payroll."};loading=false}}){Text("Generate payroll")}},dismissButton={TextButton(onClick={salaryGenerateTarget=null}){Text("Cancel")}})
  }
