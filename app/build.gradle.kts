@@ -9,8 +9,8 @@ android {
  namespace="com.digitalfox.bizfoxerp"; compileSdk=35
  defaultConfig {
   applicationId="com.digitalfox.bizfoxerp"; minSdk=23; targetSdk=35
-  versionCode = 44
-  versionName = "2.2.0"
+  versionCode = 45
+  versionName = "2.3.0"
   buildConfigField("String","SUPABASE_URL","\"https://ulhnkrtbswolpywesbgx.supabase.co\"")
   buildConfigField("String","SUPABASE_KEY","\"sb_publishable_TbdpsU_kyvXHuc9bo2R-bQ_QjFoFaW7\"")
  }
