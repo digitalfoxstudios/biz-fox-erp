@@ -112,6 +112,29 @@ class MainActivity:ComponentActivity(){
  var registerMode by remember{mutableStateOf(false)}
  var companyName by remember{mutableStateOf("")}
  var companySlug by remember{mutableStateOf("")}
+ var companyProfileName by remember{mutableStateOf("")}
+ var companyProfilePhone by remember{mutableStateOf("")}
+ var companyProfileEmail by remember{mutableStateOf("")}
+ var companyProfileWebsite by remember{mutableStateOf("")}
+ var companyProfileGst by remember{mutableStateOf("")}
+ var companyProfilePan by remember{mutableStateOf("")}
+ var companyProfileAddress by remember{mutableStateOf("")}
+ var companyProfileCity by remember{mutableStateOf("")}
+ var companyProfileState by remember{mutableStateOf("")}
+ var companyProfilePincode by remember{mutableStateOf("")}
+ var companyProfileCountry by remember{mutableStateOf("India")}
+ var companyProfileSupportPhone by remember{mutableStateOf("")}
+ var companyProfileSupportEmail by remember{mutableStateOf("")}
+ var companyProfileLogoUrl by remember{mutableStateOf("")}
+ var companyProfileBankName by remember{mutableStateOf("")}
+ var companyProfileBankAccountName by remember{mutableStateOf("")}
+ var companyProfileBankAccountNumber by remember{mutableStateOf("")}
+ var companyProfileBankIfsc by remember{mutableStateOf("")}
+ var companyProfileBankBranch by remember{mutableStateOf("")}
+ var companyAmcTerms by remember{mutableStateOf("")}
+ var companyQuotationTerms by remember{mutableStateOf("")}
+ var companyInvoiceTerms by remember{mutableStateOf("")}
+ var companyServiceReportTerms by remember{mutableStateOf("")}
  var adminName by remember{mutableStateOf("")}
  var adminUsername by remember{mutableStateOf("")}
  var adminPassword by remember{mutableStateOf("")}
@@ -521,6 +544,12 @@ class MainActivity:ComponentActivity(){
   if(target=="Chat"){loading=false;return}
   if(target=="My Details"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyCustomerProfile(s);customerName=p.optString("customer_name");customerPhone=p.optString("phone");customerContactPerson=p.optString("contact_person");customerEmail=p.optString("email");customerGstin=p.optString("gstin");customerFlat=p.optString("flat_number");customerFloor=p.optString("floor_number");customerBuilding=p.optString("building_name");customerStreet=p.optString("street");customerArea=p.optString("area");customerLandmark=p.optString("landmark");customerCity=p.optString("city");customerState=p.optString("state");customerPincode=p.optString("pincode");customerCountry=p.optString("country").ifBlank{"India"};customerLatitude=p.optString("latitude").takeUnless{it=="null"}.orEmpty();customerLongitude=p.optString("longitude").takeUnless{it=="null"}.orEmpty();shippingAddress=p.optString("shipping_address");billingAddress=p.optString("billing_address");sameAddress=shippingAddress.isBlank()||shippingAddress==billingAddress;customerLocationStatus=billingAddress;error=""}catch(e:Exception){error=e.message?: "Could not load customer details."};loading=false};return}
   if(target=="Profile"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else "";error=""}catch(e:Exception){error=e.message?: "Could not load profile."};loading=false};return}
+  if(target=="Company Profile"){val s=session?:return;loading=true;scope.launch{try{
+   val org=api.loadWorkspace(s,"Company Profile",role).firstOrNull()?:throw IllegalStateException("Company profile not found.")
+   companyProfileName=org.optString("name");companyProfilePhone=org.optString("phone");companyProfileEmail=org.optString("email");companyProfileWebsite=org.optString("website");companyProfileGst=org.optString("gst_number");companyProfilePan=org.optString("pan_number");companyProfileAddress=org.optString("address");companyProfileCity=org.optString("city");companyProfileState=org.optString("state");companyProfilePincode=org.optString("pincode");companyProfileCountry=org.optString("country").ifBlank{"India"};companyProfileSupportPhone=org.optString("support_phone");companyProfileSupportEmail=org.optString("support_email");companyProfileLogoUrl=org.optString("logo_url");companyProfileBankName=org.optString("bank_name");companyProfileBankAccountName=org.optString("bank_account_name");companyProfileBankAccountNumber=org.optString("bank_account_number");companyProfileBankIfsc=org.optString("bank_ifsc");companyProfileBankBranch=org.optString("bank_branch")
+   val settings=api.loadCompanyDocumentSettings(s)?.optJSONObject("settings")?:JSONObject();val terms=settings.optJSONObject("terms")?:JSONObject()
+   companyAmcTerms=terms.optString("amc_agreement");companyQuotationTerms=terms.optString("quotation");companyInvoiceTerms=terms.optString("invoice");companyServiceReportTerms=terms.optString("service_report");error=""
+  }catch(e:Exception){error=e.message?: "Could not load company profile."};loading=false};return}
   val s=session?:return
   if(target=="Work Sites"){loading=true;scope.launch{try{siteRows=api.loadCustomerSites(s,role);rows=siteRows;error=""}catch(e:Exception){error=e.message?: "Could not load work sites."};loading=false};return}
   loading=true
@@ -604,7 +633,7 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Equipment Register","Inventory","AMC & Warranty","Service Visits","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
+"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Equipment Register","Inventory","Company Profile","AMC & Warranty","Service Visits","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
 "staff"->listOf("Dashboard","My Tasks","My Service Visits","Equipment Register","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
    else->listOf("Dashboard","My Details","My Complaints","Work Sites","Equipment Register","AMC & Warranty","Quotations","Invoices","Profile","Chat")
   }
@@ -636,6 +665,7 @@ class MainActivity:ComponentActivity(){
        "AMC & Warranty"->Icons.Default.VerifiedUser
        "Service Visits","My Service Visits"->Icons.Default.EventNote
        "Inventory"->Icons.Default.Inventory2
+       "Company Profile"->Icons.Default.Business
        "Equipment Register"->Icons.Default.Videocam
        "Attendance"->Icons.Default.EventAvailable
        "Quotations"->Icons.Default.RequestQuote
