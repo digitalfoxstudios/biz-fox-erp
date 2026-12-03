@@ -302,3 +302,28 @@ fun CustomerMapPicker(
         }
     }
 }
+
+@Composable
+fun IndianStateDropdown(value: String, onValueChange: (String) -> Unit, label: String = "State *") {
+    val states = listOf(
+        "Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat",
+        "Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh",
+        "Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab",
+        "Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh",
+        "Uttarakhand","West Bengal","Andaman and Nicobar Islands","Chandigarh",
+        "Dadra and Nagar Haveli and Daman and Diu","Delhi","Jammu and Kashmir",
+        "Ladakh","Lakshadweep","Puducherry","Other"
+    )
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Text(if (value.isBlank()) label else value, modifier = Modifier.weight(1f), color = if (value.isBlank()) Color.Gray else Color(0xFF17253B))
+            Text("⌄", color = Color(0xFF17253B))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
+            states.forEach { state ->
+                DropdownMenuItem(text = { Text(state) }, onClick = { onValueChange(if (state == "Other") "" else state); expanded = false })
+            }
+        }
+    }
+}
