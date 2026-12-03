@@ -1010,8 +1010,24 @@ class MainActivity:ComponentActivity(){
           if(site.has("latitude"))payload.put("site_latitude",site.optDouble("latitude"))
           if(site.has("longitude"))payload.put("site_longitude",site.optDouble("longitude"))
          }
-         api.insertRecord("tasks",payload,s)
-
+         val createdTask=api.insertRecord("tasks",payload,s)
+         if(createdTask.length()>0){
+          val taskId=createdTask.getJSONObject(0).getString("id")
+          val checklistItems=when(taskServiceType){
+           "CCTV Installation"->listOf("Confirm camera positions and field of view","Verify cable routes and protection","Mount cameras and weatherproof connectors","Configure DVR / NVR and camera channels","Configure HDD and recording schedule","Set date, time and network settings","Configure mobile / remote viewing","Test live view, playback and night vision","Explain operation and hand over credentials","Obtain customer acceptance")
+           "CCTV Repair / Maintenance"->listOf("Confirm reported fault and affected equipment","Check power supply, UPS and cabling","Inspect camera, connectors and junctions","Check DVR / NVR status and recording","Test network and remote viewing","Repair or replace approved components","Verify live view and playback","Record findings and customer confirmation")
+           "DVR / NVR Configuration"->listOf("Verify recorder model and firmware","Check channel mapping and camera feeds","Configure storage and recording schedule","Set date, time and time zone","Configure network and remote access","Test playback, backup and user access","Record configuration handover")
+           "IP Camera / Networking"->listOf("Check network topology and IP plan","Verify PoE switch and power budget","Assign IP addresses and passwords","Configure VLAN / routing if required","Verify bandwidth and stream quality","Test NVR integration and remote viewing","Label ports and hand over network details")
+           "Biometric / Access Control"->listOf("Confirm entry / exit and lock requirements","Install controller, reader and lock hardware","Route and label power and data cabling","Configure users, cards and access levels","Test entry, exit and emergency release","Train customer and hand over admin access")
+           "Video Door Phone / Intercom"->listOf("Confirm indoor and outdoor unit locations","Install units and route cabling","Configure calling and door release","Test audio and video quality","Verify all extensions and handsets","Demonstrate operation to customer")
+           "Home Automation","Office Automation"->listOf("Confirm devices, scenes and automation requirements","Install controller, hub and field devices","Configure network and integrations","Create schedules, scenes and automation rules","Test manual and automated operation","Verify safety overrides and fail-safe behavior","Train customer and hand over")
+           "Fire / Intrusion Alarm"->listOf("Confirm detector and panel layout","Install panel, sensors and sounders","Configure zones and alert contacts","Test each detector and alarm output","Verify backup battery and mains failure behavior","Demonstrate arming, disarming and response")
+           "AMC Preventive Maintenance"->listOf("Inspect cameras and equipment housings","Clean lenses, domes and protective covers","Check cable joints, connectors and mounting","Verify recording, storage and playback","Check UPS, power supply and earthing","Test network and remote access","Record faults and recommendations","Obtain customer service sign-off")
+           "Site Survey"->listOf("Confirm site contact and access","Map camera / device locations","Assess cable routes and power availability","Check network and internet requirements","Record quantities, models and installation risks","Capture site photos and customer requirements")
+           else->listOf("Confirm approved scope and site access","Inspect installed equipment and site conditions","Complete required installation / service work","Test operation and safety","Record findings, materials and recommendations","Obtain customer acceptance")
+          }
+          try{checklistItems.forEachIndexed{index,itemText->api.insertRecord("task_checklist_items",JSONObject().put("organization_id",org).put("task_id",taskId).put("item_text",itemText).put("sort_order",index),s)}}catch(e:Exception){notice="Task created, but its checklist could not be fully saved: "+(e.message?:"please contact admin.")}
+         }
         }else{
          val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category",complaintCategory).put("priority",complaintPriority).put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
          if(role=="admin"){payload.put("customer_id",selectedCustomerId);if(selectedSiteId.isNotBlank())payload.put("site_id",selectedSiteId)}
