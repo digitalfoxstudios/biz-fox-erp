@@ -986,9 +986,15 @@ class MainActivity:ComponentActivity(){
          notice=if(isAmc)"AMC proposal "+saved.getJSONObject(0).optString("contract_number")+" created. Approve it when the customer accepts." else "One-year after-sales service record created."
          amcAmount="";amcEquipment="";amcRenewFromId="";selectedCustomerId="";selectedSiteId=""
         }else if(createMode=="stock"){
-         val payload=JSONObject().put("organization_id",org).put("item_code",stockCode.trim().uppercase()).put("item_name",stockName.trim()).put("category",stockCategory).put("brand",stockBrand.trim()).put("model",stockModel.trim()).put("unit",stockUnit.trim().ifBlank{"Nos"}).put("quantity",stockQuantity.toDouble()).put("reorder_level",stockReorder.toDouble()).put("location",stockLocation.trim()).put("unit_cost",stockUnitCost.toDoubleOrNull()?:0.0).put("selling_price",stockSellingPrice.toDoubleOrNull()?:0.0).put("serial_tracking",stockSerialTracking)
-         api.insertRecord("stock_items",payload,s)
-         notice="Inventory item "+stockName.trim()+" added."
+         val openingQuantity=stockQuantity.toDouble()
+         val payload=JSONObject().put("organization_id",org).put("item_code",stockCode.trim().uppercase()).put("item_name",stockName.trim()).put("category",stockCategory).put("brand",stockBrand.trim()).put("model",stockModel.trim()).put("unit",stockUnit.trim().ifBlank{"Nos"}).put("quantity",0).put("reorder_level",stockReorder.toDouble()).put("location",stockLocation.trim()).put("unit_cost",stockUnitCost.toDoubleOrNull()?:0.0).put("selling_price",stockSellingPrice.toDoubleOrNull()?:0.0).put("serial_tracking",stockSerialTracking)
+         val inserted=api.insertRecord("stock_items",payload,s)
+         if(inserted.length()==0)throw IllegalStateException("Inventory item was not created.")
+         if(openingQuantity>0){
+          val itemId=inserted.getJSONObject(0).getString("id")
+          api.insertRecord("stock_movements",JSONObject().put("organization_id",org).put("stock_item_id",itemId).put("movement_type","receipt").put("quantity",openingQuantity).put("reference_number","OPENING").put("notes","Opening stock balance").put("created_by",s.userId),s)
+         }
+         notice="Inventory item "+stockName.trim()+" added. Opening quantity recorded in stock movements."
          stockCode="";stockName="";stockBrand="";stockModel="";stockQuantity="0"
         }else if(createMode=="equipment"){
          val installDate=LocalDate.parse(equipmentInstalledDate)
