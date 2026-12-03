@@ -341,6 +341,7 @@ class MainActivity:ComponentActivity(){
  var stockEditPrice by remember{mutableStateOf("0")}
  var equipmentCode by remember{mutableStateOf("")}
  var equipmentType by remember{mutableStateOf("CCTV Camera")}
+ var equipmentTypeMenu by remember{mutableStateOf(false)}
  var equipmentBrand by remember{mutableStateOf("")}
  var equipmentModel by remember{mutableStateOf("")}
  var equipmentSerial by remember{mutableStateOf("")}
@@ -842,7 +843,7 @@ class MainActivity:ComponentActivity(){
        siteRows.filter{it.optString("customer_id")==selectedCustomerId}.forEach{site->Row(Modifier.fillMaxWidth().clickable{selectedSiteId=site.optString("id")},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId==site.optString("id"),onClick={selectedSiteId=site.optString("id")});Text(site.optString("site_name"),color=Navy)}}
       }
       OutlinedTextField(equipmentCode,{equipmentCode=it.uppercase()},label={Text("Equipment tag / code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(equipmentType,{equipmentType=it},label={Text("Equipment type")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Box{OutlinedButton(onClick={equipmentTypeMenu=true},modifier=Modifier.fillMaxWidth()){Text("Equipment type: "+equipmentType,modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=equipmentTypeMenu,onDismissRequest={equipmentTypeMenu=false}){listOf("CCTV Camera","DVR","NVR","HDD / Storage","IP Camera","Network Switch","Router","Biometric / Access Control","Video Door Phone","Intercom","Automation Panel","Sensor","Alarm System","Other").forEach{v->DropdownMenuItem(text={Text(v)},onClick={equipmentType=v;equipmentTypeMenu=false})}}}
       OutlinedTextField(equipmentBrand,{equipmentBrand=it},label={Text("Brand")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(equipmentModel,{equipmentModel=it},label={Text("Model")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(equipmentSerial,{equipmentSerial=it},label={Text("Serial number")},singleLine=true,modifier=Modifier.fillMaxWidth())
