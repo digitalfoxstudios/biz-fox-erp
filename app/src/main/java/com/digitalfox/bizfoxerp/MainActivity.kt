@@ -49,6 +49,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -407,7 +408,7 @@ class MainActivity:ComponentActivity(){
    drawerContent={
     ModalDrawerSheet(drawerContainerColor=Color(0xFFF9FAFC),drawerShape=RoundedCornerShape(topEnd=24.dp,bottomEnd=24.dp)){
      Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Column(Modifier.fillMaxWidth().background(Navy).padding(horizontal=20.dp,vertical=24.dp)){
+     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF07529A),Color(0xFF102D52),Navy))).padding(horizontal=20.dp,vertical=24.dp)){
       Image(painter=painterResource(R.drawable.biz_fox_logo),contentDescription="Biz FOX ERP logo",modifier=Modifier.size(66.dp).clip(CircleShape))
       Spacer(Modifier.height(14.dp))
       Text("BIZ FOX",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp,style=MaterialTheme.typography.titleLarge)
@@ -472,7 +473,7 @@ class MainActivity:ComponentActivity(){
    }
   ){
   Column(Modifier.fillMaxSize().background(Canvas)){
-   Row(Modifier.fillMaxWidth().background(Navy).padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+   Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF073A70),Color(0xFF102D52),Navy))).padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
     IconButton(onClick={scope.launch{drawerState.open()}}){Icon(Icons.Default.Menu,contentDescription="Open navigation menu",tint=Color.White)}
     Column(Modifier.weight(1f)){
      Text("BIZ FOX ERP",color=Color(0xFFFFB15C),fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,style=MaterialTheme.typography.labelLarge)
@@ -719,7 +720,7 @@ class MainActivity:ComponentActivity(){
       val openTasks=taskRows.count{it.optString("status").lowercase() !in listOf("completed","cancelled","closed")}
       val openComplaints=complaintRows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}
       val outstanding=invoiceRows.filter{it.optString("payment_status").lowercase() !in listOf("paid","cancelled")}.sumOf{(it.optDouble("grand_total")-it.optDouble("amount_paid")).coerceAtLeast(0.0)}
-      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your company at a glance",color=Color(0xFFD7DFEA));Text(LocalDate.now().toString(),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=10.dp))}}}
+      item{WelcomeBrandCard(name,"Your company at a glance",displayBizDate(LocalDate.now().toString(),dateFormat))}
       item{Text("Business summary",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Employees",employeeCount.toString(),Icons.Default.Groups,Modifier.weight(1f));DashboardMetric("Customers",customerCount.toString(),Icons.Default.People,Modifier.weight(1f))}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open tasks",openTasks.toString(),Icons.Default.Assignment,Modifier.weight(1f));DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f))}}
@@ -736,7 +737,7 @@ class MainActivity:ComponentActivity(){
       val completed=taskRows.count{it.optString("status").lowercase() in listOf("completed","closed")}
       val openComplaints=complaintRows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}
       val reports=rows.count{it.optString("_kind")=="report"}
-      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your work overview",color=Color.LightGray);Text(displayBizDate(LocalDate.now().toString(),dateFormat),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=8.dp))}}}
+      item{WelcomeBrandCard(name,"Your work overview",displayBizDate(LocalDate.now().toString(),dateFormat))}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Active tasks",active.toString(),Icons.Default.Assignment,Modifier.weight(1f));DashboardMetric("Completed",completed.toString(),Icons.Default.TaskAlt,Modifier.weight(1f))}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f));DashboardMetric("Reports sent",reports.toString(),Icons.Default.Analytics,Modifier.weight(1f))}}
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
@@ -789,7 +790,7 @@ class MainActivity:ComponentActivity(){
       val quotationRows=rows.filter{it.optString("_kind")=="quotation"}
       val openComplaints=complaintRows.count{it.optString("status").lowercase() !in listOf("resolved","closed","completed")}
       val outstanding=invoiceRows.sumOf{(it.optDouble("grand_total")-it.optDouble("amount_paid")).coerceAtLeast(0.0)}
-      item{Card(colors=CardDefaults.cardColors(containerColor=Navy),shape=RoundedCornerShape(18.dp)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Your customer workspace",color=Color.LightGray);Text(LocalDate.now().toString(),color=Color(0xFFFFC58E),modifier=Modifier.padding(top=8.dp))}}}
+      item{WelcomeBrandCard(name,"Your customer workspace",displayBizDate(LocalDate.now().toString(),dateFormat))}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f));DashboardMetric("Invoices",invoiceRows.size.toString(),Icons.Default.ReceiptLong,Modifier.weight(1f))}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Quotations",quotationRows.size.toString(),Icons.Default.RequestQuote,Modifier.weight(1f));DashboardMetric("Outstanding","₹"+String.format(java.util.Locale.US,"%.0f",outstanding),Icons.Default.AccountBalanceWallet,Modifier.weight(1f))}}
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
@@ -1525,6 +1526,22 @@ class MainActivity:ComponentActivity(){
 
 }
 
+
+@Composable private fun WelcomeBrandCard(name:String,subtitle:String,date:String){
+ Box(Modifier.fillMaxWidth().heightIn(min=150.dp).background(Brush.linearGradient(listOf(Color(0xFF073A70),Color(0xFF102D52),Color(0xFF061B35))),RoundedCornerShape(26.dp))){
+  Column(Modifier.fillMaxWidth().padding(start=20.dp,end=20.dp,top=20.dp,bottom=28.dp)){
+   Text("Welcome, $name",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
+   Text(subtitle,color=Color(0xFFDCE8F7),style=MaterialTheme.typography.bodyLarge)
+   Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(top=16.dp)){
+    Icon(Icons.Default.CalendarMonth,null,tint=Color(0xFFFFC58E),modifier=Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp));Text(date,color=Color(0xFFFFC58E),fontWeight=FontWeight.SemiBold)
+   }
+  }
+  Box(Modifier.align(Alignment.BottomEnd).width(116.dp).height(16.dp).clip(RoundedCornerShape(topStart=70.dp,bottomEnd=26.dp)).background(Brush.horizontalGradient(listOf(Orange,Color(0xFFFFB04B)))))
+  Box(Modifier.align(Alignment.BottomEnd).padding(bottom=16.dp).width(76.dp).height(8.dp).clip(RoundedCornerShape(topStart=40.dp)).background(Color(0xFF08A5D9)))
+ }
+}
+
 @Composable private fun ExpenseSummaryTile(label:String,total:Double,modifier:Modifier,tint:Color){
  Card(modifier,colors=CardDefaults.cardColors(containerColor=Color(0xFFF4F7FC)),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6EBF3))){
   Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -1535,7 +1552,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun DashboardMetric(label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier){
- Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8ECF3)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE5EAF3)),elevation=CardDefaults.cardElevation(defaultElevation=4.dp)){
   Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){
    Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(25.dp))
    Spacer(Modifier.width(10.dp))
@@ -1544,7 +1561,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun DashboardAction(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier=Modifier,onClick:()->Unit){
- Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8ECF3)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
+ Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(19.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE5EAF3)),elevation=CardDefaults.cardElevation(defaultElevation=4.dp)){
   Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
    Icon(icon,contentDescription=null,tint=Orange,modifier=Modifier.size(21.dp))
    Spacer(Modifier.width(8.dp))
