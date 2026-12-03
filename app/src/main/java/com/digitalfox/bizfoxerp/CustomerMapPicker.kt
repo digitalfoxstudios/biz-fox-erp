@@ -8,6 +8,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -144,27 +145,41 @@ fun CustomerMapPicker(
         locating = true
         try {
             val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val location: Location? = if (Build.VERSION.SDK_INT >= 30) {
-                manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                    ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            val provider = if (fine) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+            if (Build.VERSION.SDK_INT >= 30) {
+                manager.getCurrentLocation(provider, CancellationSignal(), context.mainExecutor) { location ->
+                    val resolved = location ?: try {
+                        manager.getLastKnownLocation(provider)
+                    } catch (_: Exception) { null }
+                    if (resolved == null) {
+                        message = "Current GPS fix is unavailable. Search or move the map to select another location."
+                    } else {
+                        map.controller.animateTo(GeoPoint(resolved.latitude, resolved.longitude))
+                        map.controller.setZoom(18.0)
+                        message = "Map centred on your current location. Move the map if needed."
+                    }
+                    locating = false
+                }
             } else {
-                manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                @Suppress("DEPRECATION")
+                val location: Location? = manager.getLastKnownLocation(provider)
                     ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            }
-            if (location == null) {
-                message = "Current GPS fix is unavailable. Search or move the map to select another location."
-            } else {
-                val point = GeoPoint(location.latitude, location.longitude)
-                map.controller.animateTo(point)
-                map.controller.setZoom(18.0)
-                message = "Map centred on your current location. Move the map if needed."
+                if (location == null) {
+                    message = "Current GPS fix is unavailable on this Android version. Search or move the map to select another location."
+                } else {
+                    map.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+                    map.controller.setZoom(18.0)
+                    message = "Map centred on your last known current location. Move the map if needed."
+                }
+                locating = false
             }
         } catch (_: SecurityException) {
             message = "Location permission is required. You can still search or move the map."
+            locating = false
         } catch (e: Exception) {
             message = e.message ?: "Unable to read the current location."
+            locating = false
         }
-        locating = false
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
