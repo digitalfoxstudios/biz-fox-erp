@@ -164,6 +164,8 @@ class NativeBizFoxApi(context:Context){
    "AMC & Warranty"->"/rest/v1/service_contracts?select=*&organization_id=eq.$org&order=completion_date.asc&limit=200"
    "Service Visits"->"/rest/v1/service_visits?select=*&organization_id=eq.$org&order=due_date.asc&limit=200"
    "My Service Visits"->"/rest/v1/service_visits?select=*&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=due_date.asc&limit=200"
+   "Inventory"->"/rest/v1/stock_items?select=*&organization_id=eq.$org&order=item_name.asc&limit=500"
+   "Equipment Register"->"/rest/v1/customer_equipment?select=*&organization_id=eq.$org&order=created_at.desc&limit=500"
    "My Reports"->"/rest/v1/task_reports?select=*&organization_id=eq.$org&submitted_by=eq.${s.userId}&order=created_at.desc&limit=100"
    "Reports"->"/rest/v1/task_reports?select=*&organization_id=eq.$org&order=created_at.desc&limit=200"
    "Documents"->"/rest/v1/media_files?select=id,bucket_id,object_path,original_name,mime_type,size_bytes,created_at,uploaded_by&organization_id=eq.$org&bucket_id=eq.office-documents&order=created_at.desc&limit=200"
