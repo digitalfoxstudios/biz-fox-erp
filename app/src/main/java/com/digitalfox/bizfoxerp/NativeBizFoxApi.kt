@@ -191,6 +191,8 @@ class NativeBizFoxApi(context:Context){
      add("invoice","/rest/v1/invoices?select=id,grand_total,amount_paid,payment_status,invoice_number,created_at&organization_id=eq.$org&order=created_at.desc&limit=1000")
      add("amc","/rest/v1/service_contracts?select=id,status,completion_date&organization_id=eq.$org&contract_type=eq.AMC&status=eq.active&limit=1000")
      add("service_visit","/rest/v1/service_visits?select=id,status,due_date&organization_id=eq.$org&status=in.(scheduled,assigned)&limit=1000")
+     add("stock","/rest/v1/stock_items?select=id,quantity,reorder_level&organization_id=eq.$org&limit=1000")
+     add("equipment","/rest/v1/customer_equipment?select=id,status&organization_id=eq.$org&status=eq.active&limit=1000")
     }else if(role=="staff"){
      add("task","/rest/v1/tasks?select=id,title,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=1000")
      add("complaint","/rest/v1/grievances?select=id,subject,status,created_at&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=created_at.desc&limit=1000")
