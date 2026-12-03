@@ -136,6 +136,8 @@ class MainActivity:ComponentActivity(){
  var editGenericField1 by remember{mutableStateOf("")}
  var editGenericField2 by remember{mutableStateOf("")}
  var editGenericField3 by remember{mutableStateOf("")}
+ var editEmployeeUsername by remember{mutableStateOf("")}
+ var editEmployeePassword by remember{mutableStateOf("")}
  var editCustomerName by remember{mutableStateOf("")}
  var editCustomerPhone by remember{mutableStateOf("")}
  var editCustomerContactPerson by remember{mutableStateOf("")}
@@ -1007,6 +1009,7 @@ class MainActivity:ComponentActivity(){
                 else -> row.optString("description")
                }
                editGenericField3 = if (page == "Employees") row.optString("employment_status") else row.optString("status")
+               if(page=="Employees"){editEmployeeUsername=row.optString("staff_username");editEmployeePassword=""}
               }
              },
              modifier = Modifier.weight(1f),
@@ -1270,6 +1273,11 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
     OutlinedTextField(editGenericField1,{editGenericField1=it},label={Text(when(page){"Employees"->"Employee name";"Tasks & Work"->"Task title";else->"Complaint subject"})},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editGenericField2,{editGenericField2=it},label={Text(if(page=="Employees")"Designation" else "Description")},minLines=if(page=="Employees")1 else 2,modifier=Modifier.fillMaxWidth())
+    if(page=="Employees"){
+     Divider();Text("EMPLOYEE APP LOGIN",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+     OutlinedTextField(editEmployeeUsername,{editEmployeeUsername=it.lowercase()},label={Text("Employee username")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(editEmployeePassword,{editEmployeePassword=it},label={Text("New password (leave blank to keep current)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+    }
     val statusOptions=when(page){"Employees"->listOf("active","on_leave","suspended","separated");"Tasks & Work"->listOf("pending","in_progress","blocked","completed","cancelled");else->listOf("received","assigned","in_progress","resolved","closed","rejected")}
     var statusMenuOpen by remember(editGenericRecord){mutableStateOf(false)}
     Box{OutlinedButton(onClick={statusMenuOpen=true},modifier=Modifier.fillMaxWidth()){Text("Status: "+editGenericField3.replace("_"," ").uppercase());Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
@@ -1280,8 +1288,9 @@ class MainActivity:ComponentActivity(){
    val s=session?:return@TextButton
    loading=true;error=""
    scope.launch{try{
+    if(page=="Employees"&&(editEmployeeUsername.trim()!=record.optString("staff_username")||editEmployeePassword.isNotBlank())){if(editEmployeeUsername.length<3||editEmployeePassword.length<10)throw IllegalStateException("To change employee login, enter a username of at least 3 characters and a new password of at least 10 characters.");api.invokeFunction("admin-create-staff",JSONObject().put("organization_id",api.organizationId(s)).put("employee_id",record.getString("id")).put("username",editEmployeeUsername.trim()).put("password",editEmployeePassword),s)}
     api.updateRecord(table,record.getString("id"),JSONObject().put(field1,editGenericField1.trim()).put(field2,editGenericField2.trim()).put(field3,editGenericField3.trim()),s)
-    editGenericRecord=null;notice=page.removeSuffix("s")+" updated.";rows=api.loadWorkspace(s,page,role)
+    editGenericRecord=null;editEmployeePassword="";notice=page.removeSuffix("s")+" updated.";rows=api.loadWorkspace(s,page,role)
    }catch(e:Exception){error=e.message?: "Record update failed."}
     loading=false
    }
