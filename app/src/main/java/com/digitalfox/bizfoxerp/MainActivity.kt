@@ -722,7 +722,7 @@ class MainActivity:ComponentActivity(){
          }
          selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0"
         }else if(createMode=="customer"){
-         val customer=api.createCustomer(customerName,customerPhone,customerContactPerson,customerEmail,customerGstin,customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry,if(sameAddress)"" else shippingAddress,customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),customerUsername,customerPassword,s)
+         val customer=api.createCustomer(customerName,customerPhone,customerContactPerson,customerEmail,customerGstin,customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry,if(sameAddress)"" else shippingAddress,customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),customerUsername,customerPassword,role,s)
          notice="Customer "+customer.optString("customer_name")+" created successfully."
          customerName="";customerPhone="";customerContactPerson="";customerEmail="";customerGstin="";customerFlat="";customerBuilding="";customerStreet="";customerArea="";customerLandmark="";customerCity="";customerState="";customerPincode="";customerCountry="India";customerLatitude="";customerLongitude="";customerLocationStatus="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
         }else if(createMode=="employee"){
