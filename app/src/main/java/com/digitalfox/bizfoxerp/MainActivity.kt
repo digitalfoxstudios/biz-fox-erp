@@ -121,6 +121,8 @@ class MainActivity:ComponentActivity(){
  var customerLatitude by remember{mutableStateOf("")}
  var customerLongitude by remember{mutableStateOf("")}
  var customerLocationStatus by remember{mutableStateOf("")}
+  var showCustomerMapPicker by remember{mutableStateOf(false)}
+  var showEditCustomerMapPicker by remember{mutableStateOf(false)}
  var billingAddress by remember{mutableStateOf("")}
  var shippingAddress by remember{mutableStateOf("")}
  var sameAddress by remember{mutableStateOf(true)}
@@ -538,19 +540,17 @@ class MainActivity:ComponentActivity(){
       OutlinedTextField(customerGstin,{customerGstin=it.uppercase()},label={Text("GSTIN (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
       Divider()
       Text("REGISTERED ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
-      Text("Use the map to capture a location, then enter or correct the postal address below.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
-      OutlinedButton(onClick={val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;if(fine||coarse)captureCustomerLocation()else customerLocationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.MyLocation,null);Spacer(Modifier.width(7.dp));Text("Use current map location")}
-      val customerAddressQuery=listOf(customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry).filter{it.isNotBlank()}.joinToString(", ")
-      OutlinedButton(onClick={val q=if(customerLatitude.isNotBlank()&&customerLongitude.isNotBlank())customerLatitude+","+customerLongitude else customerAddressQuery;context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(q))))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Map,null);Spacer(Modifier.width(7.dp));Text("Choose / verify on map")}
+      Text("Choose your current position or search and move the pin to the customer's exact location.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+      Button(onClick={showCustomerMapPicker=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC2185B)),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.LocationOn,null);Spacer(Modifier.width(8.dp));Text(if(customerLatitude.isBlank())"Select location on map" else "Change selected map location")}
       if(customerLocationStatus.isNotBlank())Text(customerLocationStatus,color=if(customerLatitude.isNotBlank())Teal else Orange,style=MaterialTheme.typography.bodySmall)
-      if(customerLatitude.isNotBlank()&&customerLongitude.isNotBlank())Text("Map pin: $customerLatitude, $customerLongitude",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+      if(customerLatitude.isNotBlank()&&customerLongitude.isNotBlank())Text("Selected pin: $customerLatitude, $customerLongitude",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
       OutlinedTextField(customerFlat,{customerFlat=it},label={Text("Flat / door / unit number")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerBuilding,{customerBuilding=it},label={Text("Building / apartment / office name")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerStreet,{customerStreet=it},label={Text("Street / road")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerArea,{customerArea=it},label={Text("Area / locality *")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerLandmark,{customerLandmark=it},label={Text("Landmark")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerCity,{customerCity=it},label={Text("City / town *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerState,{customerState=it},label={Text("State *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      IndianStateDropdown(customerState,{customerState=it},"State *")
       OutlinedTextField(customerPincode,{customerPincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(customerCountry,{customerCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
       Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=sameAddress,onCheckedChange={sameAddress=it});Text("Shipping address same as registered address")}
@@ -1449,6 +1449,34 @@ class MainActivity:ComponentActivity(){
    }
   },confirmButton={TextButton(onClick={selectedRecord=null}){Text("Close")}})
  }
+
+ if(showCustomerMapPicker){
+  CustomerMapPicker(customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),onDismiss={showCustomerMapPicker=false},onConfirm={selected->
+   customerLatitude=selected.latitude.toString();customerLongitude=selected.longitude.toString()
+   if(selected.street.isNotBlank())customerStreet=selected.street
+   if(selected.area.isNotBlank())customerArea=selected.area
+   if(selected.landmark.isNotBlank())customerLandmark=selected.landmark
+   if(selected.city.isNotBlank())customerCity=selected.city
+   if(selected.state.isNotBlank())customerState=selected.state
+   if(selected.pincode.isNotBlank())customerPincode=selected.pincode
+   if(selected.country.isNotBlank())customerCountry=selected.country
+   customerLocationStatus=selected.formattedAddress.ifBlank{"Map pin selected; verify the address details."}
+   showCustomerMapPicker=false
+  })
+ }
+ if(showEditCustomerMapPicker){
+  CustomerMapPicker(editCustomerLatitude.toDoubleOrNull(),editCustomerLongitude.toDoubleOrNull(),onDismiss={showEditCustomerMapPicker=false},onConfirm={selected->
+   editCustomerLatitude=selected.latitude.toString();editCustomerLongitude=selected.longitude.toString()
+   if(selected.street.isNotBlank())editCustomerStreet=selected.street
+   if(selected.area.isNotBlank())editCustomerArea=selected.area
+   if(selected.landmark.isNotBlank())editCustomerLandmark=selected.landmark
+   if(selected.city.isNotBlank())editCustomerCity=selected.city
+   if(selected.state.isNotBlank())editCustomerState=selected.state
+   if(selected.pincode.isNotBlank())editCustomerPincode=selected.pincode
+   if(selected.country.isNotBlank())editCustomerCountry=selected.country
+   showEditCustomerMapPicker=false
+  })
+ }
  if(editCustomer!=null){
   val customer=editCustomer!!
   AlertDialog(onDismissRequest={editCustomer=null},title={Text("Edit customer",color=Navy,fontWeight=FontWeight.Bold)},text={
@@ -1467,12 +1495,12 @@ class MainActivity:ComponentActivity(){
     OutlinedTextField(editCustomerArea,{editCustomerArea=it},label={Text("Area / locality *")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerLandmark,{editCustomerLandmark=it},label={Text("Landmark")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerCity,{editCustomerCity=it},label={Text("City / town *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(editCustomerState,{editCustomerState=it},label={Text("State *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    IndianStateDropdown(editCustomerState,{editCustomerState=it},"State *")
     OutlinedTextField(editCustomerPincode,{editCustomerPincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerCountry,{editCustomerCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    Text("Map coordinates: "+if(editCustomerLatitude.isNotBlank()&&editCustomerLongitude.isNotBlank())editCustomerLatitude+", "+editCustomerLongitude else "Not saved",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
-    OutlinedButton(onClick={val q=if(editCustomerLatitude.isNotBlank()&&editCustomerLongitude.isNotBlank())editCustomerLatitude+","+editCustomerLongitude else listOf(editCustomerFlat,editCustomerBuilding,editCustomerStreet,editCustomerArea,editCustomerCity,editCustomerState,editCustomerPincode,editCustomerCountry).filter{it.isNotBlank()}.joinToString(", ");context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(q))))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Map,null);Spacer(Modifier.width(7.dp));Text("Open / verify address on map")}
-    OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address (if different)")},minLines=2,modifier=Modifier.fillMaxWidth())
+    Text("Map pin: "+if(editCustomerLatitude.isNotBlank()&&editCustomerLongitude.isNotBlank())editCustomerLatitude+", "+editCustomerLongitude else "Not selected",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+     Button(onClick={showEditCustomerMapPicker=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC2185B)),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.LocationOn,null);Spacer(Modifier.width(7.dp));Text("Select / change location on map")}
+     OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address (if different)")},minLines=2,modifier=Modifier.fillMaxWidth())
     Divider()
     Text("CUSTOMER PORTAL LOGIN",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
     OutlinedTextField(customer.optString("portal_username"),{},label={Text("Portal username (managed login)")},singleLine=true,readOnly=true,modifier=Modifier.fillMaxWidth())
