@@ -803,6 +803,48 @@ class MainActivity:ComponentActivity(){
          DropdownMenu(expanded=dateFormatMenu,onDismissRequest={dateFormatMenu=false}){listOf("dd MMM yyyy","dd/MM/yyyy","MM/dd/yyyy","yyyy-MM-dd").forEach{fmt->DropdownMenuItem(text={Text(fmt+"  ·  "+when(fmt){"dd/MM/yyyy"->"02/12/2026";"MM/dd/yyyy"->"12/02/2026";"yyyy-MM-dd"->"2026-12-02";else->"02 Dec 2026"})},onClick={dateFormat=fmt;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putString("date_format",fmt).apply();dateFormatMenu=false})}}
         };Text("Native Android application · Single-company workspace",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
       }}}
+     }else if(page=="My Details"&&role=="customer"){
+      item{
+       Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+         Text("MY CUSTOMER DETAILS",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         Text("Complete these details so your company can identify the correct contact and service location.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+         OutlinedTextField(customerName,{customerName=it},label={Text("Customer / company name *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerContactPerson,{customerContactPerson=it},label={Text("Primary contact person")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerPhone,{customerPhone=it},label={Text("Mobile number")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerEmail,{customerEmail=it},label={Text("Email address")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerGstin,{customerGstin=it.uppercase()},label={Text("GSTIN (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Divider();Text("REGISTERED / SERVICE ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         Text("Choose Current location or move the map pin to another place. Area, city, state and PIN code are suggested from the selected pin.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+         Button(onClick={showCustomerMapPicker=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC2185B)),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.LocationOn,null);Spacer(Modifier.width(8.dp));Text(if(customerLatitude.isBlank())"Choose address on map" else "Change map location")}
+         if(customerLocationStatus.isNotBlank())Text(customerLocationStatus,color=Teal,style=MaterialTheme.typography.bodySmall)
+         OutlinedTextField(customerFlat,{customerFlat=it},label={Text("Flat / door / unit number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerFloor,{customerFloor=it},label={Text("Floor number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerBuilding,{customerBuilding=it},label={Text("Building / apartment name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerStreet,{customerStreet=it},label={Text("Street / road")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerArea,{customerArea=it},label={Text("Area / locality")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerLandmark,{customerLandmark=it},label={Text("Landmark")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerCity,{customerCity=it},label={Text("City / town")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         IndianStateDropdown(customerState,{customerState=it},"State / Union Territory")
+         OutlinedTextField(customerPincode,{customerPincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(customerCountry,{customerCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=sameAddress,onCheckedChange={sameAddress=it});Text("Shipping address same as service address")}
+         if(!sameAddress)OutlinedTextField(shippingAddress,{shippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
+         Button(onClick={
+          val s=session?:return@Button
+          if(customerName.trim().length<2){error="Enter your customer or company name.";return@Button}
+          loading=true;error=""
+          scope.launch{try{
+           val address=listOf(customerFlat,customerFloor,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry).filter{it.isNotBlank()}.joinToString(", ")
+           val payload=JSONObject().put("customer_name",customerName.trim()).put("contact_person",customerContactPerson.trim()).put("phone",customerPhone.trim()).put("email",customerEmail.trim()).put("gstin",customerGstin.trim()).put("flat_number",customerFlat.trim()).put("floor_number",customerFloor.trim()).put("building_name",customerBuilding.trim()).put("street",customerStreet.trim()).put("area",customerArea.trim()).put("landmark",customerLandmark.trim()).put("city",customerCity.trim()).put("state",customerState.trim()).put("pincode",customerPincode.trim()).put("country",customerCountry.trim()).put("latitude",customerLatitude.toDoubleOrNull()?:JSONObject.NULL).put("longitude",customerLongitude.toDoubleOrNull()?:JSONObject.NULL).put("billing_address",address).put("shipping_address",if(sameAddress)address else shippingAddress.trim())
+           api.saveMyCustomerProfile(payload,s);notice="Your customer details were saved.";customerLocationStatus=address
+          }catch(e:Exception){error=e.message?: "Could not save customer details."};loading=false}
+         },enabled=!loading,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){
+          if(loading)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else{Icon(Icons.Default.Save,null);Spacer(Modifier.width(7.dp));Text("Save my details")}
+         }
+        }
+       }
+      }
      }else if(page=="Profile"){
       item{
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
@@ -838,7 +880,8 @@ class MainActivity:ComponentActivity(){
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Open complaints",openComplaints.toString(),Icons.Default.SupportAgent,Modifier.weight(1f));DashboardMetric("Invoices",invoiceRows.size.toString(),Icons.Default.ReceiptLong,Modifier.weight(1f))}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){DashboardMetric("Quotations",quotationRows.size.toString(),Icons.Default.RequestQuote,Modifier.weight(1f));DashboardMetric("Outstanding","₹"+String.format(java.util.Locale.US,"%.0f",outstanding),Icons.Default.AccountBalanceWallet,Modifier.weight(1f))}}
       item{Text("Quick actions",color=Navy,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)}
-      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My complaints",Icons.Default.SupportAgent,Modifier.weight(1f)){page="My Complaints";load("My Complaints")};DashboardAction("Invoices",Icons.Default.ReceiptLong,Modifier.weight(1f)){page="Invoices";load("Invoices")}}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("My details",Icons.Default.Person,Modifier.weight(1f)){page="My Details";load("My Details")};DashboardAction("My complaints",Icons.Default.SupportAgent,Modifier.weight(1f)){page="My Complaints";load("My Complaints")}}}
+      item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Invoices",Icons.Default.ReceiptLong,Modifier.weight(1f)){page="Invoices";load("Invoices")};DashboardAction("Work sites",Icons.Default.LocationOn,Modifier.weight(1f)){page="Work Sites";load("Work Sites")}}}
       item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DashboardAction("Quotations",Icons.Default.RequestQuote,Modifier.weight(1f)){page="Quotations";load("Quotations")};DashboardAction("Messages",Icons.Default.Chat,Modifier.weight(1f)){page="Chat";load("Chat")}}}
      if(page=="Expenses"&&role=="staff")item{
       val reportEntries=rows.filter{it.optString("status")=="draft"&&runCatching{val d=LocalDate.parse(it.optString("expense_date"));!d.isBefore(LocalDate.parse(expenseReportFrom))&&!d.isAfter(LocalDate.parse(expenseReportTo))}.getOrDefault(false)}
