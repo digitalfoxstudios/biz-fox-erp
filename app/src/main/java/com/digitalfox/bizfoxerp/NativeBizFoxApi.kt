@@ -171,7 +171,7 @@ class NativeBizFoxApi(context:Context){
    "Salary Payments"->"/rest/v1/salary_payments?select=*&organization_id=eq.$org&order=salary_month.desc&limit=200"
    "Salary Management"->"/rest/v1/employee_salary_profiles?select=*&organization_id=eq.$org&order=created_at.desc&limit=200"
    "Expenses"->"/rest/v1/task_expenses?select=*&organization_id=eq.$org"+(if(role=="staff")"&submitted_by=eq.${s.userId}" else "")+"&order=expense_date.desc&limit=200"
-   "Expense Reports"->"/rest/v1/expense_reports?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${employeeId(s)}" else "")+"&order=created_at.desc&limit=100"
+   "Expense Reports"->"/rest/v1/expense_reports?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${s.userId}" else "")+"&order=created_at.desc&limit=100"
    "Quotations"->"/rest/v1/quotations?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Invoices"->"/rest/v1/invoices?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Company Profile"->"/rest/v1/organizations?select=*&id=eq.$org&limit=1"
