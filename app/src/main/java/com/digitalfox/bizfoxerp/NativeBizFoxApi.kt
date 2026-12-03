@@ -223,6 +223,18 @@ class NativeBizFoxApi(context:Context){
   }
   val result=array(path,s.accessToken)
   val records=(0 until result.length()).map{result.getJSONObject(it)}
+  if(page in listOf("Tasks & Work","My Tasks")&&records.isNotEmpty()){
+   try{
+    val ids=records.map{it.optString("id")}.filter{it.isNotBlank()}
+    val checklistRows=array("/rest/v1/task_checklist_items?select=*&organization_id=eq.$org&task_id=in.(${ids.joinToString(",")})&order=sort_order.asc",s.accessToken)
+    val grouped=HashMap<String,JSONArray>()
+    for(i in 0 until checklistRows.length()){
+     val item=checklistRows.getJSONObject(i);val taskId=item.optString("task_id")
+     val list=grouped.getOrPut(taskId){JSONArray()};list.put(item)
+    }
+    for(record in records)record.put("_checklist",grouped[record.optString("id")]?:JSONArray())
+   }catch(_:Exception){for(record in records)record.put("_checklist",JSONArray())}
+  }
   if(page in listOf("Tasks & Work","My Tasks","Complaints","My Complaints")){
    try{
     val customerData=array("/rest/v1/customers?select=id,customer_name,customer_code,phone&organization_id=eq.$org&limit=1000",s.accessToken)
