@@ -2000,7 +2000,30 @@ class MainActivity:ComponentActivity(){
       Text("Unassigned",color=Navy,style=MaterialTheme.typography.bodyMedium)
      }
     }
-    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind","assigned_to","_assigned_to_name","customer_id","grievance_id","task_id","employee_id","conversation_id","employee_code","customer_code","tracking_number")&&!it.endsWith("_id")&&!record.isNull(it)}.forEach{key->
+    val checklist=record.optJSONArray("_checklist")?:JSONArray()
+    if(checklist.length()>0){
+     val completedCount=(0 until checklist.length()).count{checklist.optJSONObject(it)?.optBoolean("is_checked")==true}
+     Divider()
+     Text("WORK CHECKLIST · $completedCount / ${checklist.length()} COMPLETED",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+     LinearProgressIndicator(progress={completedCount.toFloat()/checklist.length().coerceAtLeast(1)},modifier=Modifier.fillMaxWidth(),color=Teal)
+     for(index in 0 until checklist.length()){
+      val checklistItem=checklist.getJSONObject(index)
+      val checked=checklistItem.optBoolean("is_checked")
+      Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically){
+       Checkbox(checked=checked,enabled=role=="staff",onCheckedChange={value->
+        val s=session?:return@Checkbox
+        scope.launch{try{
+         api.updateRecord("task_checklist_items",checklistItem.getString("id"),JSONObject().put("is_checked",value).put("checked_at",if(value)Instant.now().toString() else JSONObject.NULL).put("checked_by",if(value)s.userId else JSONObject.NULL),s)
+         checklistItem.put("is_checked",value);if(value)checklistItem.put("checked_at",Instant.now().toString())else checklistItem.put("checked_at",JSONObject.NULL)
+         record.put("_checklist",checklist);selectedRecord=JSONObject(record.toString())
+        }catch(e:Exception){error=e.message?: "Could not update checklist item."}}
+       })
+       Text(checklistItem.optString("item_text"),color=if(checked)Color(0xFF237447)else Navy,style=MaterialTheme.typography.bodySmall,modifier=Modifier.weight(1f))
+      }
+     }
+     if(role=="admin")Text("Employees assigned to this task can tick off the checklist items.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    }
+    record.keys().asSequence().filter{it !in listOf("id","organization_id","user_id","created_by","updated_by","_kind","_checklist","assigned_to","_assigned_to_name","customer_id","grievance_id","task_id","employee_id","conversation_id","employee_code","customer_code","tracking_number")&&!it.endsWith("_id")&&!record.isNull(it)}.forEach{key->
      val value=record.opt(key)?.toString().orEmpty()
      if(value.isNotBlank()&&value!="null")Column{
       Text(key.replace("_"," ").replaceFirstChar{it.uppercase()},color=Color(0xFF718096),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
