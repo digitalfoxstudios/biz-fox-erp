@@ -53,7 +53,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Verify signing secrets
         env:
           KEYSTORE: ${{ secrets.BIZFOX_KEYSTORE_BASE64 }}
@@ -64,7 +64,7 @@ jobs:
           test -n "$KEYSTORE" || (echo "::error::Missing BIZFOX_KEYSTORE_BASE64 repository secret" && exit 1)
           test -n "$STORE_PASSWORD" || (echo "::error::Missing BIZFOX_KEYSTORE_PASSWORD repository secret" && exit 1)
           test -n "$KEY_ALIAS" || (echo "::error::Missing BIZFOX_KEY_ALIAS repository secret" && exit 1)
-          test -n "$KEY_PASSWORD" || (echo "::error::Missing BIZFOX_KEY_PASSWORD repository secret" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing BIZFOX_KEY_PASSWORD" && exit 1)
       - name: Restore private signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.BIZFOX_KEYSTORE_BASE64 }}
@@ -83,9 +83,10 @@ jobs:
           BIZFOX_KEYSTORE_PASSWORD: ${{ secrets.BIZFOX_KEYSTORE_PASSWORD }}
           BIZFOX_KEY_ALIAS: ${{ secrets.BIZFOX_KEY_ALIAS }}
           BIZFOX_KEY_PASSWORD: ${{ secrets.BIZFOX_KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle clean assembleRelease
       - name: Prepare and verify the unified signed APK
         run: |
+          set -euo pipefail
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/biz-fox-erp.apk
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
