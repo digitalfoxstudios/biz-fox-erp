@@ -533,34 +533,14 @@ class MainActivity:ComponentActivity(){
      Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="customer"){
-      Text("CUSTOMER DETAILS",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      Text("CUSTOMER ACCOUNT",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      Text("Create the customer login. The customer will complete their own contact information and address after signing in.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
       OutlinedTextField(customerName,{customerName=it},label={Text("Customer / company name *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerContactPerson,{customerContactPerson=it},label={Text("Contact person")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerPhone,{customerPhone=it},label={Text("Mobile number *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerEmail,{customerEmail=it},label={Text("Email address")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerGstin,{customerGstin=it.uppercase()},label={Text("GSTIN (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
       Divider()
-      Text("REGISTERED ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
-      Text("Choose your current position or search and move the pin to the customer's exact location.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
-      Button(onClick={showCustomerMapPicker=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC2185B)),shape=RoundedCornerShape(14.dp)){Icon(Icons.Default.LocationOn,null);Spacer(Modifier.width(8.dp));Text(if(customerLatitude.isBlank())"Select location on map" else "Change selected map location")}
-      if(customerLocationStatus.isNotBlank())Text(customerLocationStatus,color=if(customerLatitude.isNotBlank())Teal else Orange,style=MaterialTheme.typography.bodySmall)
-      if(customerLatitude.isNotBlank()&&customerLongitude.isNotBlank())Text("Selected pin: $customerLatitude, $customerLongitude",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
-      OutlinedTextField(customerFlat,{customerFlat=it},label={Text("Flat / door / unit number")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerBuilding,{customerBuilding=it},label={Text("Building / apartment / office name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerStreet,{customerStreet=it},label={Text("Street / road")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerArea,{customerArea=it},label={Text("Area / locality *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerLandmark,{customerLandmark=it},label={Text("Landmark")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerCity,{customerCity=it},label={Text("City / town *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      IndianStateDropdown(customerState,{customerState=it},"State *")
-      OutlinedTextField(customerPincode,{customerPincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerCountry,{customerCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=sameAddress,onCheckedChange={sameAddress=it});Text("Shipping address same as registered address")}
-      if(!sameAddress)OutlinedTextField(shippingAddress,{shippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
-      Divider()
-      Text("CUSTOMER PORTAL LOGIN",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
-      Text("Create the customer's username and password now. Share these credentials securely with the customer.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
+      Text("CUSTOMER PORTAL LOGIN",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
       OutlinedTextField(customerUsername,{customerUsername=it.lowercase().filter{ch->ch.isLetterOrDigit()||ch=='.'||ch=='_'||ch=='-'}},label={Text("Customer username *")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(customerPassword,{customerPassword=it},label={Text("Password (minimum 10 characters) *")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(customerPassword,{customerPassword=it},label={Text("Temporary password (minimum 10 characters) *")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+      Text("Share these login details securely. The customer should sign in and complete My Details, including their map location and full address.",color=Color(0xFF66758A),style=MaterialTheme.typography.bodySmall)
      }else if(createMode=="site"){
       if(role=="admin"){
        Text("Select customer",color=Navy,fontWeight=FontWeight.SemiBold)
@@ -684,7 +664,7 @@ class MainActivity:ComponentActivity(){
       if(createMode=="site"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select a customer.";return@Button}
       if(createMode=="employee"&&(employeeName.isBlank()||employeeUsername.length<3||employeePassword.length<10)){error="Enter employee name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
-      if(createMode=="customer"&&(customerName.trim().length<2||customerPhone.trim().length<8||customerArea.isBlank()||customerCity.isBlank()||customerState.isBlank()||customerPincode.length!=6||customerUsername.length<3||customerPassword.length<10)){error="Complete customer name, mobile, area, city, state, 6-digit PIN code and portal login. Password must be at least 10 characters.";return@Button}
+      if(createMode=="customer"&&(customerName.trim().length<2||customerUsername.length<3||customerPassword.length<10)){error="Enter the customer name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
       if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
       if(createMode=="complaint"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select the customer for this complaint.";return@Button}
       if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
