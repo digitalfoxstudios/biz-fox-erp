@@ -1442,19 +1442,39 @@ class MainActivity:ComponentActivity(){
  if(editCustomer!=null){
   val customer=editCustomer!!
   AlertDialog(onDismissRequest={editCustomer=null},title={Text("Edit customer",color=Navy,fontWeight=FontWeight.Bold)},text={
-   Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    OutlinedTextField(editCustomerName,{editCustomerName=it},label={Text("Customer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(editCustomerPhone,{editCustomerPhone=it},label={Text("Phone number")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(editBillingAddress,{editBillingAddress=it},label={Text("Billing address")},minLines=2,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address")},minLines=2,modifier=Modifier.fillMaxWidth())
-    Text("Customer status",color=Navy,fontWeight=FontWeight.SemiBold)
+   Column(Modifier.heightIn(max=520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    Text("CUSTOMER DETAILS",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+    OutlinedTextField(editCustomerName,{editCustomerName=it},label={Text("Customer / company name *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerContactPerson,{editCustomerContactPerson=it},label={Text("Contact person")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerPhone,{editCustomerPhone=it},label={Text("Mobile number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerEmail,{editCustomerEmail=it},label={Text("Email address")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerGstin,{editCustomerGstin=it.uppercase()},label={Text("GSTIN")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Divider()
+    Text("REGISTERED ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+    OutlinedTextField(editCustomerFlat,{editCustomerFlat=it},label={Text("Flat / door / unit number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerBuilding,{editCustomerBuilding=it},label={Text("Building / apartment / office name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerStreet,{editCustomerStreet=it},label={Text("Street / road")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerArea,{editCustomerArea=it},label={Text("Area / locality *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerLandmark,{editCustomerLandmark=it},label={Text("Landmark")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerCity,{editCustomerCity=it},label={Text("City / town *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerState,{editCustomerState=it},label={Text("State *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerPincode,{editCustomerPincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerCountry,{editCustomerCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Text("Map coordinates: "+if(editCustomerLatitude.isNotBlank()&&editCustomerLongitude.isNotBlank())editCustomerLatitude+", "+editCustomerLongitude else "Not saved",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(editShippingAddress,{editShippingAddress=it},label={Text("Shipping address (if different)")},minLines=2,modifier=Modifier.fillMaxWidth())
+    Divider()
+    Text("CUSTOMER PORTAL LOGIN",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+    OutlinedTextField(customer.optString("portal_username"),{},label={Text("Portal username (managed login)")},singleLine=true,readOnly=true,modifier=Modifier.fillMaxWidth())
+    Text("Use the account recovery process to change a customer's password.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+    Divider()
+    Text("CUSTOMER STATUS",color=Navy,fontWeight=FontWeight.SemiBold)
     Row(verticalAlignment=Alignment.CenterVertically){listOf("active","inactive","prospect").forEach{status->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=editCustomerStatus==status,onClick={editCustomerStatus=status});Text(status.replaceFirstChar{it.uppercase()})}}}
    }
   },confirmButton={TextButton(enabled=!loading&&editCustomerName.isNotBlank(),onClick={
    val s=session?:return@TextButton
    loading=true;error=""
    scope.launch{try{
-    api.updateRecord("customers",customer.getString("id"),JSONObject().put("customer_name",editCustomerName.trim()).put("phone",editCustomerPhone.trim()).put("billing_address",editBillingAddress.trim()).put("shipping_address",editShippingAddress.trim()).put("status",editCustomerStatus),s)
+    val address=listOf(editCustomerFlat,editCustomerBuilding,editCustomerStreet,editCustomerArea,editCustomerLandmark,editCustomerCity,editCustomerState,editCustomerPincode,editCustomerCountry).filter{it.isNotBlank()}.joinToString(", ");api.updateRecord("customers",customer.getString("id"),JSONObject().put("customer_name",editCustomerName.trim()).put("contact_person",editCustomerContactPerson.trim()).put("phone",editCustomerPhone.trim()).put("email",editCustomerEmail.trim()).put("gstin",editCustomerGstin.trim()).put("flat_number",editCustomerFlat.trim()).put("building_name",editCustomerBuilding.trim()).put("street",editCustomerStreet.trim()).put("area",editCustomerArea.trim()).put("landmark",editCustomerLandmark.trim()).put("city",editCustomerCity.trim()).put("state",editCustomerState.trim()).put("pincode",editCustomerPincode.trim()).put("country",editCustomerCountry.trim()).put("billing_address",address).put("shipping_address",editShippingAddress.trim().ifBlank{address}).put("latitude",editCustomerLatitude.toDoubleOrNull()?:JSONObject.NULL).put("longitude",editCustomerLongitude.toDoubleOrNull()?:JSONObject.NULL).put("status",editCustomerStatus),s)
     editCustomer=null;notice="Customer details updated.";rows=api.loadWorkspace(s,"Customers",role)
    }catch(e:Exception){error=e.message?:"Customer update failed."}
     loading=false
