@@ -1479,7 +1479,8 @@ class MainActivity:ComponentActivity(){
     Text("Use the account recovery process to change a customer's password.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
     Divider()
     Text("CUSTOMER STATUS",color=Navy,fontWeight=FontWeight.SemiBold)
-    Row(verticalAlignment=Alignment.CenterVertically){listOf("active","inactive","prospect").forEach{status->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=editCustomerStatus==status,onClick={editCustomerStatus=status});Text(status.replaceFirstChar{it.uppercase()})}}}
+    var editCustomerStatusMenu by remember(editCustomer){mutableStateOf(false)}
+    Box{OutlinedButton(onClick={editCustomerStatusMenu=true},modifier=Modifier.fillMaxWidth()){Text(editCustomerStatus.replaceFirstChar{it.uppercase()});Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=editCustomerStatusMenu,onDismissRequest={editCustomerStatusMenu=false}){listOf("active","inactive","prospect").forEach{status->DropdownMenuItem(text={Text(status.replaceFirstChar{it.uppercase()})},onClick={editCustomerStatus=status;editCustomerStatusMenu=false})}}}
    }
   },confirmButton={TextButton(enabled=!loading&&editCustomerName.isNotBlank(),onClick={
    val s=session?:return@TextButton
