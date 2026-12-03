@@ -618,9 +618,9 @@ class MainActivity:ComponentActivity(){
       OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
       Text("Employee ID is generated automatically.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
       Divider()
-      Text("Staff app login (optional)",fontWeight=FontWeight.SemiBold,color=Navy)
-      OutlinedTextField(employeeUsername,{employeeUsername=it.lowercase()},label={Text("Staff username")},singleLine=true,modifier=Modifier.fillMaxWidth())
-      OutlinedTextField(employeePassword,{employeePassword=it},label={Text("Set password (minimum 10 characters)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+      Text("EMPLOYEE APP LOGIN",fontWeight=FontWeight.Bold,color=Teal,style=MaterialTheme.typography.labelLarge)
+      OutlinedTextField(employeeUsername,{employeeUsername=it.lowercase()},label={Text("Employee username *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(employeePassword,{employeePassword=it},label={Text("Password (minimum 10 characters) *")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
      }else{
       OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
       OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
