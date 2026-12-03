@@ -279,6 +279,46 @@ class MainActivity:ComponentActivity(){
  var visitAssignSelected by remember{mutableStateOf("")}
  var visitCompleteTarget by remember{mutableStateOf<JSONObject?>(null)}
  var visitCompletionNotes by remember{mutableStateOf("")}
+ var stockCode by remember{mutableStateOf("")}
+ var stockName by remember{mutableStateOf("")}
+ var stockCategory by remember{mutableStateOf("CCTV Camera")}
+ var stockBrand by remember{mutableStateOf("")}
+ var stockModel by remember{mutableStateOf("")}
+ var stockUnit by remember{mutableStateOf("Nos")}
+ var stockQuantity by remember{mutableStateOf("0")}
+ var stockReorder by remember{mutableStateOf("2")}
+ var stockLocation by remember{mutableStateOf("Main Store")}
+ var stockUnitCost by remember{mutableStateOf("0")}
+ var stockSellingPrice by remember{mutableStateOf("0")}
+ var stockSerialTracking by remember{mutableStateOf(false)}
+ var stockMovementTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var stockMovementType by remember{mutableStateOf("receipt")}
+ var stockMovementQuantity by remember{mutableStateOf("")}
+ var stockMovementReference by remember{mutableStateOf("")}
+ var stockMovementNotes by remember{mutableStateOf("")}
+ var stockEditTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var stockEditName by remember{mutableStateOf("")}
+ var stockEditCategory by remember{mutableStateOf("")}
+ var stockEditBrand by remember{mutableStateOf("")}
+ var stockEditModel by remember{mutableStateOf("")}
+ var stockEditUnit by remember{mutableStateOf("Nos")}
+ var stockEditReorder by remember{mutableStateOf("0")}
+ var stockEditLocation by remember{mutableStateOf("")}
+ var stockEditCost by remember{mutableStateOf("0")}
+ var stockEditPrice by remember{mutableStateOf("0")}
+ var equipmentCode by remember{mutableStateOf("")}
+ var equipmentType by remember{mutableStateOf("CCTV Camera")}
+ var equipmentBrand by remember{mutableStateOf("")}
+ var equipmentModel by remember{mutableStateOf("")}
+ var equipmentSerial by remember{mutableStateOf("")}
+ var equipmentQuantity by remember{mutableStateOf("1")}
+ var equipmentInstalledDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var equipmentNotes by remember{mutableStateOf("")}
+ var equipmentEditTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var equipmentEditSerial by remember{mutableStateOf("")}
+ var equipmentEditModel by remember{mutableStateOf("")}
+ var equipmentEditStatus by remember{mutableStateOf("active")}
+ var equipmentEditNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
  var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
  var notificationsEnabled by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled",true))}
@@ -554,9 +594,9 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","AMC & Warranty","Service Visits","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
-"staff"->listOf("Dashboard","My Tasks","My Service Visits","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
-   else->listOf("Dashboard","My Details","My Complaints","Work Sites","AMC & Warranty","Quotations","Invoices","Profile","Chat")
+"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Equipment Register","Inventory","AMC & Warranty","Service Visits","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
+"staff"->listOf("Dashboard","My Tasks","My Service Visits","Equipment Register","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
+   else->listOf("Dashboard","My Details","My Complaints","Work Sites","Equipment Register","AMC & Warranty","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
    drawerState=drawerState,
@@ -585,6 +625,8 @@ class MainActivity:ComponentActivity(){
        "Work Sites"->Icons.Default.LocationOn
        "AMC & Warranty"->Icons.Default.VerifiedUser
        "Service Visits","My Service Visits"->Icons.Default.EventNote
+       "Inventory"->Icons.Default.Inventory2
+       "Equipment Register"->Icons.Default.Videocam
        "Attendance"->Icons.Default.EventAvailable
        "Quotations"->Icons.Default.RequestQuote
        "Invoices"->Icons.Default.ReceiptLong
@@ -645,7 +687,7 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";"amc"->"New AMC / warranty contract";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";"amc"->"New AMC / warranty contract";"stock"->"Add inventory item";"equipment"->"Register installed equipment";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="customer"){
       Text("CUSTOMER ACCOUNT",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
@@ -736,6 +778,38 @@ class MainActivity:ComponentActivity(){
       OutlinedTextField(amcCoverage,{amcCoverage=it},label={Text("Covered equipment / services")},minLines=3,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(amcExclusions,{amcExclusions=it},label={Text("Exclusions")},minLines=2,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(amcTerms,{amcTerms=it},label={Text("Terms and conditions")},minLines=3,modifier=Modifier.fillMaxWidth())
+     }else if(createMode=="stock"){
+      Text("INVENTORY ITEM",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      OutlinedTextField(stockCode,{stockCode=it.uppercase()},label={Text("Item code / SKU *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockName,{stockName=it},label={Text("Item name *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockCategory,{stockCategory=it},label={Text("Category (CCTV / networking / automation)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockBrand,{stockBrand=it},label={Text("Brand")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockModel,{stockModel=it},label={Text("Model / specification")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockUnit,{stockUnit=it},label={Text("Unit (Nos / Meter / Box / Set)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockQuantity,{stockQuantity=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Opening quantity")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockReorder,{stockReorder=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Low-stock alert level")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockLocation,{stockLocation=it},label={Text("Store / rack location")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockUnitCost,{stockUnitCost=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Purchase cost per unit (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(stockSellingPrice,{stockSellingPrice=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Selling price per unit (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=stockSerialTracking,onCheckedChange={stockSerialTracking=it});Text("Track individual serial numbers")}
+     }else if(createMode=="equipment"){
+      Text("CUSTOMER INSTALLATION REGISTER",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      if(customerOptions.isEmpty())Text("No customers available.",color=Orange)
+      customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""});Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold)}}
+      if(selectedCustomerId.isNotBlank()){
+       Text("Work site",color=Navy,fontWeight=FontWeight.SemiBold)
+       Row(Modifier.fillMaxWidth().clickable{selectedSiteId=""},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId.isBlank(),onClick={selectedSiteId=""});Text("Customer-wide / not site-specific")}
+       siteRows.filter{it.optString("customer_id")==selectedCustomerId}.forEach{site->Row(Modifier.fillMaxWidth().clickable{selectedSiteId=site.optString("id")},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId==site.optString("id"),onClick={selectedSiteId=site.optString("id")});Text(site.optString("site_name"),color=Navy)}}
+      }
+      OutlinedTextField(equipmentCode,{equipmentCode=it.uppercase()},label={Text("Equipment tag / code *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentType,{equipmentType=it},label={Text("Equipment type")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentBrand,{equipmentBrand=it},label={Text("Brand")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentModel,{equipmentModel=it},label={Text("Model")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentSerial,{equipmentSerial=it},label={Text("Serial number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentQuantity,{equipmentQuantity=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("Quantity")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(equipmentInstalledDate,{equipmentInstalledDate=it},label={Text("Installation / commissioning date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      Text("Warranty end date is calculated automatically as one calendar year after installation.",color=Teal,style=MaterialTheme.typography.bodySmall)
+      OutlinedTextField(equipmentNotes,{equipmentNotes=it},label={Text("Installation notes")},minLines=2,modifier=Modifier.fillMaxWidth())
      }else if(createMode=="employee"){
       OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -806,10 +880,12 @@ class MainActivity:ComponentActivity(){
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&(customerName.trim().length<2||customerUsername.length<3||customerPassword.length<10)){error="Enter the customer name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
       if(createMode=="amc"&&(selectedCustomerId.isBlank()||amcScope.isBlank()||(amcAmount.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter service scope and a valid amount.";return@Button}
+      if(createMode=="stock"&&(stockCode.trim().length<2||stockName.trim().length<2||(stockQuantity.toDoubleOrNull()?:-1.0)<0||(stockReorder.toDoubleOrNull()?:-1.0)<0)){error="Enter a valid item code, name, quantity and reorder level.";return@Button}
+      if(createMode=="equipment"&&(selectedCustomerId.isBlank()||equipmentType.isBlank()||equipmentCode.isBlank()||runCatching{LocalDate.parse(equipmentInstalledDate)}.isFailure)){error="Select a customer, equipment type and valid installation date.";return@Button}
       if(createMode=="amc"&&amcContractType!="AMC"&&runCatching{LocalDate.parse(amcWarrantyStartDate)}.isFailure){error="Enter a valid after-sales service start date (YYYY-MM-DD).";return@Button}
       if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
       if(createMode=="complaint"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select the customer for this complaint.";return@Button}
-      if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&createMode!="amc"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
+      if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&createMode!="amc"&&createMode!="stock"&&createMode!="equipment"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
       scope.launch{
@@ -860,6 +936,17 @@ class MainActivity:ComponentActivity(){
          if(saved.length()==0)throw IllegalStateException("Service contract was not saved.")
          notice=if(isAmc)"AMC proposal "+saved.getJSONObject(0).optString("contract_number")+" created. Approve it when the customer accepts." else "One-year after-sales service record created."
          amcAmount="";amcEquipment="";selectedCustomerId="";selectedSiteId=""
+        }else if(createMode=="stock"){
+         val payload=JSONObject().put("organization_id",org).put("item_code",stockCode.trim().uppercase()).put("item_name",stockName.trim()).put("category",stockCategory).put("brand",stockBrand.trim()).put("model",stockModel.trim()).put("unit",stockUnit.trim().ifBlank{"Nos"}).put("quantity",stockQuantity.toDouble()).put("reorder_level",stockReorder.toDouble()).put("location",stockLocation.trim()).put("unit_cost",stockUnitCost.toDoubleOrNull()?:0.0).put("selling_price",stockSellingPrice.toDoubleOrNull()?:0.0).put("serial_tracking",stockSerialTracking)
+         api.insertRecord("stock_items",payload,s)
+         notice="Inventory item "+stockName.trim()+" added."
+         stockCode="";stockName="";stockBrand="";stockModel="";stockQuantity="0"
+        }else if(createMode=="equipment"){
+         val installDate=LocalDate.parse(equipmentInstalledDate)
+         val payload=JSONObject().put("organization_id",org).put("customer_id",selectedCustomerId).put("site_id",if(selectedSiteId.isBlank())JSONObject.NULL else selectedSiteId).put("equipment_code",equipmentCode).put("equipment_type",equipmentType).put("brand",equipmentBrand.trim()).put("model",equipmentModel.trim()).put("serial_number",equipmentSerial.trim()).put("quantity",equipmentQuantity.toDoubleOrNull()?:1.0).put("installed_on",installDate.toString()).put("warranty_start",installDate.toString()).put("status","active").put("notes",equipmentNotes.trim()).put("created_by",s.userId)
+         api.insertRecord("customer_equipment",payload,s)
+         notice="Installed equipment registered. One-year warranty end date calculated automatically."
+         equipmentCode="";equipmentBrand="";equipmentModel="";equipmentSerial="";equipmentNotes="";selectedCustomerId="";selectedSiteId=""
         }else if(createMode=="task"){
          val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("customer_id",selectedCustomerId).put("created_by",s.userId)
          if(selectedSiteId.isNotBlank()){
