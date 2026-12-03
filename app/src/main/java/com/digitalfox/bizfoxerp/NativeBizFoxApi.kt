@@ -91,6 +91,19 @@ class NativeBizFoxApi(context:Context){
   throw IOException("No company workspace is linked to this account.")
  }
 
+ suspend fun loadCompanyDocumentSettings(s:NativeSession):JSONObject?{
+  val org=organizationId(s)
+  val result=array("/rest/v1/company_document_settings?select=organization_id,settings&organization_id=eq.$org&limit=1",s.accessToken)
+  return result.optJSONObject(0)
+ }
+ suspend fun saveCompanyDocumentSettings(settings:JSONObject,s:NativeSession){
+  val org=organizationId(s)
+  val payload=JSONObject().put("organization_id",org).put("settings",settings).put("updated_by",s.userId)
+  val existing=array("/rest/v1/company_document_settings?select=organization_id&organization_id=eq.$org&limit=1",s.accessToken)
+  if(existing.length()>0)requestArray("PATCH","/rest/v1/company_document_settings?organization_id=eq.$org",payload,s.accessToken)
+  else insertRecord("company_document_settings",payload,s)
+ }
+
  suspend fun employeeId(s:NativeSession):String{
   val rows=array("/rest/v1/employees?select=id&user_id=eq.${s.userId}&employment_status=eq.active&limit=1",s.accessToken)
   if(rows.length()==0)throw IOException("No active employee profile is linked to this login.")
@@ -161,6 +174,7 @@ class NativeBizFoxApi(context:Context){
    "Expense Reports"->"/rest/v1/expense_reports?select=*&organization_id=eq.$org"+(if(role=="staff")"&employee_id=eq.${s.userId}" else "")+"&order=created_at.desc&limit=100"
    "Quotations"->"/rest/v1/quotations?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
    "Invoices"->"/rest/v1/invoices?select=*&organization_id=eq.$org&order=created_at.desc&limit=100"
+   "Company Profile"->"/rest/v1/organizations?select=*&id=eq.$org&limit=1"
    "AMC & Warranty"->"/rest/v1/service_contracts?select=*&organization_id=eq.$org&order=completion_date.asc&limit=200"
    "Service Visits"->"/rest/v1/service_visits?select=*&organization_id=eq.$org&order=due_date.asc&limit=200"
    "My Service Visits"->"/rest/v1/service_visits?select=*&organization_id=eq.$org&assigned_to=eq.${s.userId}&order=due_date.asc&limit=200"
