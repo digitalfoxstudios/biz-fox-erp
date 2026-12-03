@@ -262,6 +262,23 @@ class MainActivity:ComponentActivity(){
  var siteLongitude by remember{mutableStateOf("")}
  var siteLocationStatus by remember{mutableStateOf("")}
  var siteNotes by remember{mutableStateOf("")}
+ var amcContractType by remember{mutableStateOf("AMC")}
+ var amcFrequency by remember{mutableStateOf("Quarterly")}
+ var amcAmount by remember{mutableStateOf("")}
+ var amcEquipment by remember{mutableStateOf("")}
+ var amcScope by remember{mutableStateOf("Preventive maintenance, fault diagnosis, configuration checks and service support for installed CCTV and automation equipment.")}
+ var amcCoverage by remember{mutableStateOf("CCTV cameras, DVR/NVR, storage, power supplies, cabling, networking and agreed automation equipment.")}
+ var amcExclusions by remember{mutableStateOf("Physical damage, lightning/surge damage, consumables, civil work and equipment replacement unless expressly included.")}
+ var amcTerms by remember{mutableStateOf("Service visits as per selected frequency. Customer to provide safe site access and power/network availability.")}
+ var amcWarrantyStartDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var amcTypeMenu by remember{mutableStateOf(false)}
+ var amcFrequencyMenu by remember{mutableStateOf(false)}
+ var amcApprovalTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var amcApprovalDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var visitAssignTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var visitAssignSelected by remember{mutableStateOf("")}
+ var visitCompleteTarget by remember{mutableStateOf<JSONObject?>(null)}
+ var visitCompletionNotes by remember{mutableStateOf("")}
  val context=LocalContext.current
  var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
  var notificationsEnabled by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled",true))}
@@ -537,9 +554,9 @@ class MainActivity:ComponentActivity(){
   }
  }else{
   val menu=when(role){
-"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
-"staff"->listOf("Dashboard","My Tasks","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
-   else->listOf("Dashboard","My Details","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
+"admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","AMC & Warranty","Service Visits","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
+"staff"->listOf("Dashboard","My Tasks","My Service Visits","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
+   else->listOf("Dashboard","My Details","My Complaints","Work Sites","AMC & Warranty","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
    drawerState=drawerState,
@@ -566,6 +583,8 @@ class MainActivity:ComponentActivity(){
        "Employees"->Icons.Default.Groups
        "Customers"->Icons.Default.People
        "Work Sites"->Icons.Default.LocationOn
+       "AMC & Warranty"->Icons.Default.VerifiedUser
+       "Service Visits","My Service Visits"->Icons.Default.EventNote
        "Attendance"->Icons.Default.EventAvailable
        "Quotations"->Icons.Default.RequestQuote
        "Invoices"->Icons.Default.ReceiptLong
@@ -626,7 +645,7 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";"amc"->"New AMC / warranty contract";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="customer"){
       Text("CUSTOMER ACCOUNT",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
@@ -692,6 +711,31 @@ class MainActivity:ComponentActivity(){
       val taxable=(subtotal-disc).coerceAtLeast(0.0)
       val taxAmount=taxable*tax/100.0
       Text("Subtotal: ₹%.2f   Tax: ₹%.2f   Total: ₹%.2f".format(subtotal,taxAmount,taxable+taxAmount),color=Navy,fontWeight=FontWeight.SemiBold)
+     }else if(createMode=="amc"){
+      Text("CUSTOMER AND COVERED SITE",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      if(customerOptions.isEmpty())Text("No customers available. Add a customer first.",color=Orange)
+      customerOptions.forEach{customer->Row(Modifier.fillMaxWidth().clickable{selectedCustomerId=customer.optString("id");selectedSiteId=""}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedCustomerId==customer.optString("id"),onClick={selectedCustomerId=customer.optString("id");selectedSiteId=""});Column{Text(customer.optString("customer_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(customer.optString("phone"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}}}
+      if(selectedCustomerId.isNotBlank()){
+       Text("Covered work site (optional)",color=Navy,fontWeight=FontWeight.SemiBold)
+       Row(Modifier.fillMaxWidth().clickable{selectedSiteId=""},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId.isBlank(),onClick={selectedSiteId=""});Text("All / customer-wide locations")}
+       siteRows.filter{it.optString("customer_id")==selectedCustomerId}.forEach{site->Row(Modifier.fillMaxWidth().clickable{selectedSiteId=site.optString("id")}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selectedSiteId==site.optString("id"),onClick={selectedSiteId=site.optString("id")});Column{Text(site.optString("site_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(site.optString("site_address"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}}}
+      }
+      Divider()
+      Text("SERVICE CONTRACT",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+      Box{OutlinedButton(onClick={amcTypeMenu=true},modifier=Modifier.fillMaxWidth()){Text("Type: "+amcContractType,modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=amcTypeMenu,onDismissRequest={amcTypeMenu=false}){listOf("AMC","Warranty","After-sales service").forEach{v->DropdownMenuItem(text={Text(v)},onClick={amcTypeMenu=false;amcContractType=v})}}}
+      OutlinedTextField(amcAmount,{amcAmount=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text(if(amcContractType=="AMC")"Annual AMC value (₹)" else "Service value (₹)")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+      if(amcContractType=="AMC"){
+       Box{OutlinedButton(onClick={amcFrequencyMenu=true},modifier=Modifier.fillMaxWidth()){Text("Preventive visit frequency: "+amcFrequency,modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=amcFrequencyMenu,onDismissRequest={amcFrequencyMenu=false}){listOf("Monthly","Quarterly","Half-yearly","Annual","On call").forEach{v->DropdownMenuItem(text={Text(v)},onClick={amcFrequencyMenu=false;amcFrequency=v})}}}
+       Text("Approval date becomes the AMC start date. Completion date is calculated on the same calendar date one year later.",color=Teal,style=MaterialTheme.typography.bodySmall)
+      }else{
+       OutlinedTextField(amcWarrantyStartDate,{amcWarrantyStartDate=it},label={Text("Installation / commissioning date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+       Text("One-year after-sales service is calculated from the installation date.",color=Teal,style=MaterialTheme.typography.bodySmall)
+      }
+      OutlinedTextField(amcEquipment,{amcEquipment=it},label={Text("Installed equipment summary (CCTV / DVR / NVR / automation)")},minLines=2,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(amcScope,{amcScope=it},label={Text("Scope of work")},minLines=3,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(amcCoverage,{amcCoverage=it},label={Text("Covered equipment / services")},minLines=3,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(amcExclusions,{amcExclusions=it},label={Text("Exclusions")},minLines=2,modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(amcTerms,{amcTerms=it},label={Text("Terms and conditions")},minLines=3,modifier=Modifier.fillMaxWidth())
      }else if(createMode=="employee"){
       OutlinedTextField(employeeName,{employeeName=it},label={Text("Employee full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
       OutlinedTextField(employeeDesignation,{employeeDesignation=it},label={Text("Designation (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -761,9 +805,11 @@ class MainActivity:ComponentActivity(){
       if(createMode=="employee"&&(employeeName.isBlank()||employeeUsername.length<3||employeePassword.length<10)){error="Enter employee name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
       if(createMode=="customer"&&(customerName.trim().length<2||customerUsername.length<3||customerPassword.length<10)){error="Enter the customer name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
+      if(createMode=="amc"&&(selectedCustomerId.isBlank()||amcScope.isBlank()||(amcAmount.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter service scope and a valid amount.";return@Button}
+      if(createMode=="amc"&&amcContractType!="AMC"&&runCatching{LocalDate.parse(amcWarrantyStartDate)}.isFailure){error="Enter a valid after-sales service start date (YYYY-MM-DD).";return@Button}
       if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
       if(createMode=="complaint"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select the customer for this complaint.";return@Button}
-      if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
+      if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&createMode!="amc"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
       loading=true;error="";notice=""
       scope.launch{
@@ -806,6 +852,14 @@ class MainActivity:ComponentActivity(){
          val employee=api.createEmployee(employeeName,employeeDesignation,employeeUsername,employeePassword,s)
          notice="Employee "+employee.optString("full_name")+" created successfully."
          employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
+        }else if(createMode=="amc"){
+         val isAmc=amcContractType=="AMC"
+         val payload=JSONObject().put("organization_id",org).put("contract_type",amcContractType).put("customer_id",selectedCustomerId).put("site_id",if(selectedSiteId.isBlank())JSONObject.NULL else selectedSiteId).put("proposal_date",LocalDate.now().toString()).put("annual_amount",amcAmount.toDouble()).put("service_frequency",amcFrequency).put("equipment_summary",amcEquipment.trim()).put("scope_of_work",amcScope.trim()).put("coverage_details",amcCoverage.trim()).put("exclusions",amcExclusions.trim()).put("terms",amcTerms.trim()).put("status",if(isAmc)"proposal" else "active").put("created_by",s.userId)
+         if(!isAmc)payload.put("start_date",LocalDate.parse(amcWarrantyStartDate).toString())
+         val saved=api.insertRecord("service_contracts",payload,s)
+         if(saved.length()==0)throw IllegalStateException("Service contract was not saved.")
+         notice=if(isAmc)"AMC proposal "+saved.getJSONObject(0).optString("contract_number")+" created. Approve it when the customer accepts." else "One-year after-sales service record created."
+         amcAmount="";amcEquipment="";selectedCustomerId="";selectedSiteId=""
         }else if(createMode=="task"){
          val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("customer_id",selectedCustomerId).put("created_by",s.userId)
          if(selectedSiteId.isNotBlank()){
