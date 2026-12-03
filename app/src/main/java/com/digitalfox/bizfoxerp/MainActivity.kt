@@ -284,6 +284,7 @@ class MainActivity:ComponentActivity(){
  var amcFrequencyMenu by remember{mutableStateOf(false)}
  var amcApprovalTarget by remember{mutableStateOf<JSONObject?>(null)}
  var amcApprovalDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var amcRenewFromId by remember{mutableStateOf("")}
  var visitAssignTarget by remember{mutableStateOf<JSONObject?>(null)}
  var visitAssignSelected by remember{mutableStateOf("")}
  var visitCompleteTarget by remember{mutableStateOf<JSONObject?>(null)}
@@ -948,12 +949,12 @@ class MainActivity:ComponentActivity(){
          employeeName="";employeeDesignation="";employeeUsername="";employeePassword=""
         }else if(createMode=="amc"){
          val isAmc=amcContractType=="AMC"
-         val payload=JSONObject().put("organization_id",org).put("contract_type",amcContractType).put("customer_id",selectedCustomerId).put("site_id",if(selectedSiteId.isBlank())JSONObject.NULL else selectedSiteId).put("proposal_date",LocalDate.now().toString()).put("annual_amount",amcAmount.toDouble()).put("service_frequency",amcFrequency).put("equipment_summary",amcEquipment.trim()).put("scope_of_work",amcScope.trim()).put("coverage_details",amcCoverage.trim()).put("exclusions",amcExclusions.trim()).put("terms",amcTerms.trim()).put("status",if(isAmc)"proposal" else "active").put("created_by",s.userId)
+         val payload=JSONObject().put("organization_id",org).put("contract_type",amcContractType).put("customer_id",selectedCustomerId).put("site_id",if(selectedSiteId.isBlank())JSONObject.NULL else selectedSiteId).put("proposal_date",LocalDate.now().toString()).put("annual_amount",amcAmount.toDouble()).put("service_frequency",amcFrequency).put("equipment_summary",amcEquipment.trim()).put("scope_of_work",amcScope.trim()).put("coverage_details",amcCoverage.trim()).put("exclusions",amcExclusions.trim()).put("terms",amcTerms.trim()).put("status",if(isAmc)"proposal" else "active").put("renewed_from",if(amcRenewFromId.isBlank())JSONObject.NULL else amcRenewFromId).put("created_by",s.userId)
          if(!isAmc)payload.put("start_date",LocalDate.parse(amcWarrantyStartDate).toString())
          val saved=api.insertRecord("service_contracts",payload,s)
          if(saved.length()==0)throw IllegalStateException("Service contract was not saved.")
          notice=if(isAmc)"AMC proposal "+saved.getJSONObject(0).optString("contract_number")+" created. Approve it when the customer accepts." else "One-year after-sales service record created."
-         amcAmount="";amcEquipment="";selectedCustomerId="";selectedSiteId=""
+         amcAmount="";amcEquipment="";amcRenewFromId="";selectedCustomerId="";selectedSiteId=""
         }else if(createMode=="stock"){
          val payload=JSONObject().put("organization_id",org).put("item_code",stockCode.trim().uppercase()).put("item_name",stockName.trim()).put("category",stockCategory).put("brand",stockBrand.trim()).put("model",stockModel.trim()).put("unit",stockUnit.trim().ifBlank{"Nos"}).put("quantity",stockQuantity.toDouble()).put("reorder_level",stockReorder.toDouble()).put("location",stockLocation.trim()).put("unit_cost",stockUnitCost.toDoubleOrNull()?:0.0).put("selling_price",stockSellingPrice.toDoubleOrNull()?:0.0).put("serial_tracking",stockSerialTracking)
          api.insertRecord("stock_items",payload,s)
@@ -1013,7 +1014,7 @@ class MainActivity:ComponentActivity(){
       val customerCount=rows.count{it.optString("_kind")=="customer"}
       val invoiceRows=rows.filter{it.optString("_kind")=="invoice"}
       val presentCount=rows.count{it.optString("_kind")=="attendance"}
-      val activeAmc=rows.count{it.optString("_kind")=="amc"}
+      val activeAmc=rows.count{it.optString("_kind")=="amc"&&runCatching{!LocalDate.parse(it.optString("completion_date")).isBefore(LocalDate.now())}.getOrDefault(true)}
       val renewalDue=rows.count{it.optString("_kind")=="amc"&&runCatching{val d=LocalDate.parse(it.optString("completion_date"));!d.isBefore(LocalDate.now())&&!d.isAfter(LocalDate.now().plusDays(30))}.getOrDefault(false)}
       val scheduledVisits=rows.count{it.optString("_kind")=="service_visit"}
       val openTasks=taskRows.count{it.optString("status").lowercase() !in listOf("completed","cancelled","closed")}
@@ -1194,7 +1195,7 @@ class MainActivity:ComponentActivity(){
      else{
       items(if(page=="Expenses"&&expenseFilterReportId.isNotBlank())rows.filter{it.optString("expense_report_id")==expenseFilterReportId}else rows){row->
        val heading=when(page){"Attendance","Leave Requests","Salary Management","Salary","Salary Payments"->row.optString("_employee_name").ifBlank{row.optString("full_name")}.ifBlank{"Employee"};"Inventory"->row.optString("item_name").ifBlank{"Inventory item"};"Equipment Register"->row.optString("equipment_code").ifBlank{row.optString("equipment_type")};"AMC & Warranty"->row.optString("contract_number").ifBlank{"Service contract"};"Service Visits","My Service Visits"->row.optString("contract_number").ifBlank{"Scheduled service visit"};else->listOf(row.optString("site_name"),row.optString("original_name"),row.optString("invoice_number"),row.optString("quotation_number"),row.optString("title"),row.optString("subject"),row.optString("work_done"),row.optString("customer_name"),row.optString("full_name"),row.optString("employee_name")).firstOrNull{it.isNotBlank()} ?: "Record"}
-       val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Customers")row.optString("billing_address").ifBlank{listOf(row.optString("area"),row.optString("city"),row.optString("state"),row.optString("pincode")).filter{it.isNotBlank()}.joinToString(", ")} else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else if(page=="Inventory")row.optString("item_code")+" · "+row.optString("category")+" · "+row.optString("quantity")+" "+row.optString("unit") else if(page=="Equipment Register")row.optString("equipment_type")+" · "+row.optString("status").uppercase() else if(page=="AMC & Warranty")row.optString("contract_type")+" · "+row.optString("status").replace("_"," ").uppercase() else if(page=="Service Visits"||page=="My Service Visits")"Visit "+row.optString("visit_number")+" · "+row.optString("status").uppercase() else row.optString("description").takeUnless{it=="null"}.orEmpty().ifBlank{row.optString("status").takeUnless{it=="null"}.orEmpty()}
+       val sub=if(page=="Work Sites")row.optString("site_address") else if(page=="Customers")row.optString("billing_address").ifBlank{listOf(row.optString("area"),row.optString("city"),row.optString("state"),row.optString("pincode")).filter{it.isNotBlank()}.joinToString(", ")} else if(page=="Documents")row.optString("mime_type")+" · "+String.format(java.util.Locale.US,"%.1f KB",row.optLong("size_bytes")/1024.0) else if(page=="Invoices"||page=="Quotations") "Total ₹%.2f".format(row.optDouble("grand_total")) else if(page=="Inventory")row.optString("item_code")+" · "+row.optString("category")+" · "+row.optString("quantity")+" "+row.optString("unit") else if(page=="Equipment Register")row.optString("equipment_type")+" · "+row.optString("status").uppercase() else if(page=="AMC & Warranty")row.optString("contract_type")+" · "+(if(row.optString("status")=="active"&&runCatching{LocalDate.parse(row.optString("completion_date")).isBefore(LocalDate.now())}.getOrDefault(false))"EXPIRED" else row.optString("status").replace("_"," ").uppercase()) else if(page=="Service Visits"||page=="My Service Visits")"Visit "+row.optString("visit_number")+" · "+row.optString("status").uppercase() else row.optString("description").takeUnless{it=="null"}.orEmpty().ifBlank{row.optString("status").takeUnless{it=="null"}.orEmpty()}
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp)){
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -1304,6 +1305,9 @@ class MainActivity:ComponentActivity(){
           if(row.optString("equipment_summary").isNotBlank())Text("Equipment: "+row.optString("equipment_summary"),color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall)
           if(row.optString("scope_of_work").isNotBlank())Text("Scope: "+row.optString("scope_of_work"),color=Color(0xFF59677A),style=MaterialTheme.typography.bodySmall)
           if(role=="admin"&&row.optString("status")=="proposal")TextButton(onClick={amcApprovalTarget=row;amcApprovalDate=LocalDate.now().toString()}){Icon(Icons.Default.CheckCircle,null);Text("Approve AMC proposal")}
+          if(role=="admin"&&row.optString("contract_type")=="AMC"&&row.optString("status") in listOf("active","expired"))TextButton(onClick={
+           amcRenewFromId=row.optString("id");amcContractType="AMC";amcFrequency=row.optString("service_frequency").ifBlank{"Quarterly"};amcAmount=row.optString("annual_amount");amcEquipment=row.optString("equipment_summary");amcScope=row.optString("scope_of_work");amcCoverage=row.optString("coverage_details");amcExclusions=row.optString("exclusions");amcTerms=row.optString("terms");selectedCustomerId=row.optString("customer_id");selectedSiteId=row.optString("site_id").takeUnless{it=="null"}.orEmpty();createMode="amc";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers","admin");siteRows=api.loadCustomerSites(s,"admin")}catch(e:Exception){error=e.message?: "Could not prepare AMC renewal."}}
+          }){Icon(Icons.Default.Autorenew,null);Text("Prepare renewal proposal")}
           if(role=="admin")TextButton(onClick={deleteTarget=row;deleteTable="service_contracts"}){Icon(Icons.Default.Delete,null);Text("Delete contract")}
          }
          if(page=="Service Visits"||page=="My Service Visits"){
