@@ -373,16 +373,15 @@ class NativeBizFoxApi(context:Context){
  }
 
  suspend fun createEmployee(fullName:String,designation:String,username:String,password:String,s:NativeSession):JSONObject{
+  require(fullName.trim().length>=2){"Enter the employee name."}
+  require(username.trim().isNotBlank()&&password.length>=10){"Employee username and password are required. Password must be at least 10 characters."}
   val org=organizationId(s)
   val payload=JSONObject().put("organization_id",org).put("full_name",fullName.trim())
    .put("designation",designation.trim().ifBlank{JSONObject.NULL}).put("employment_status","active").put("created_by",s.userId)
   val inserted=insertRecord("employees",payload,s)
   if(inserted.length()==0)throw IOException("Employee record was not returned by the database.")
   val employee=inserted.getJSONObject(0)
-  if(username.isNotBlank()||password.isNotBlank()){
-   if(username.isBlank()||password.isBlank())throw IOException("Enter both a staff username and password, or leave both blank.")
-   invokeFunction("admin-create-staff",JSONObject().put("organization_id",org).put("employee_id",employee.getString("id")).put("username",username).put("password",password),s)
-  }
+  invokeFunction("admin-create-staff",JSONObject().put("organization_id",org).put("employee_id",employee.getString("id")).put("username",username.trim().lowercase()).put("password",password),s)
   return employee
  }
 
