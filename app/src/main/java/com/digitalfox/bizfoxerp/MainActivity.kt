@@ -679,9 +679,9 @@ class MainActivity:ComponentActivity(){
      Button(onClick={
       if(createMode=="site"&&(siteName.trim().length<2||siteAddress.trim().length<5)){error="Enter a site name and complete address.";return@Button}
       if(createMode=="site"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select a customer.";return@Button}
-      if(createMode=="employee"&&employeeName.isBlank()){error="Enter the employee name.";return@Button}
+      if(createMode=="employee"&&(employeeName.isBlank()||employeeUsername.length<3||employeePassword.length<10)){error="Enter employee name, a username of at least 3 characters and a password of at least 10 characters.";return@Button}
       if((createMode=="quotation"||createMode=="invoice")&&(selectedCustomerId.isBlank()||documentItem.isBlank()||(documentQuantity.toDoubleOrNull()?:0.0)<=0||(documentRate.toDoubleOrNull()?:-1.0)<0)){error="Select a customer and enter a valid item, quantity and rate.";return@Button}
-      if(createMode=="customer"&&customerName.isBlank()){error="Enter the customer name.";return@Button}
+      if(createMode=="customer"&&(customerName.trim().length<2||customerPhone.trim().length<8||customerArea.isBlank()||customerCity.isBlank()||customerState.isBlank()||customerPincode.length!=6||customerUsername.length<3||customerPassword.length<10)){error="Complete customer name, mobile, area, city, state, 6-digit PIN code and portal login. Password must be at least 10 characters.";return@Button}
       if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
       if(createMode=="complaint"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select the customer for this complaint.";return@Button}
       if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
@@ -720,9 +720,9 @@ class MainActivity:ComponentActivity(){
          }
          selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0"
         }else if(createMode=="customer"){
-         val customer=api.createCustomer(customerName,customerPhone,billingAddress,if(sameAddress)billingAddress else shippingAddress,customerUsername,customerPassword,s)
+         val customer=api.createCustomer(customerName,customerPhone,customerContactPerson,customerEmail,customerGstin,customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry,customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),customerUsername,customerPassword,s)
          notice="Customer "+customer.optString("customer_name")+" created successfully."
-         customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
+         customerName="";customerPhone="";customerContactPerson="";customerEmail="";customerGstin="";customerFlat="";customerBuilding="";customerStreet="";customerArea="";customerLandmark="";customerCity="";customerState="";customerPincode="";customerCountry="India";customerLatitude="";customerLongitude="";customerLocationStatus="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
         }else if(createMode=="employee"){
          val employee=api.createEmployee(employeeName,employeeDesignation,employeeUsername,employeePassword,s)
          notice="Employee "+employee.optString("full_name")+" created successfully."
