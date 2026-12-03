@@ -1108,6 +1108,61 @@ class MainActivity:ComponentActivity(){
          DropdownMenu(expanded=dateFormatMenu,onDismissRequest={dateFormatMenu=false}){listOf("dd MMM yyyy","dd/MM/yyyy","MM/dd/yyyy","yyyy-MM-dd").forEach{fmt->DropdownMenuItem(text={Text(fmt+"  ·  "+when(fmt){"dd/MM/yyyy"->"02/12/2026";"MM/dd/yyyy"->"12/02/2026";"yyyy-MM-dd"->"2026-12-02";else->"02 Dec 2026"})},onClick={dateFormat=fmt;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putString("date_format",fmt).apply();dateFormatMenu=false})}}
         };Text("Native Android application · Single-company workspace",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
       }}}
+     }else if(page=="Company Profile"&&role=="admin"){
+      item{
+       Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+         Text("COMPANY IDENTITY",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         OutlinedTextField(companyProfileName,{companyProfileName=it},label={Text("Legal / trading company name *")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfilePhone,{companyProfilePhone=it},label={Text("Business phone")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileEmail,{companyProfileEmail=it},label={Text("Business email")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileWebsite,{companyProfileWebsite=it},label={Text("Website")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileGst,{companyProfileGst=it.uppercase()},label={Text("GSTIN")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfilePan,{companyProfilePan=it.uppercase()},label={Text("PAN")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileLogoUrl,{companyProfileLogoUrl=it},label={Text("Company logo URL for quotations / invoices / AMC")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Divider();Text("REGISTERED OFFICE ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         OutlinedTextField(companyProfileAddress,{companyProfileAddress=it},label={Text("Street / building / office address")},minLines=2,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileCity,{companyProfileCity=it},label={Text("City")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileState,{companyProfileState=it},label={Text("State")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfilePincode,{companyProfilePincode=it.filter{ch->ch.isDigit()}.take(6)},label={Text("PIN code")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileCountry,{companyProfileCountry=it},label={Text("Country")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Divider();Text("SERVICE SUPPORT CONTACT",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         OutlinedTextField(companyProfileSupportPhone,{companyProfileSupportPhone=it},label={Text("Service / emergency support phone")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileSupportEmail,{companyProfileSupportEmail=it},label={Text("Service support email")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Divider();Text("BANK DETAILS FOR DOCUMENTS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         OutlinedTextField(companyProfileBankName,{companyProfileBankName=it},label={Text("Bank name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileBankAccountName,{companyProfileBankAccountName=it},label={Text("Account holder name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileBankAccountNumber,{companyProfileBankAccountNumber=it},label={Text("Account number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileBankIfsc,{companyProfileBankIfsc=it.uppercase()},label={Text("IFSC")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyProfileBankBranch,{companyProfileBankBranch=it},label={Text("Branch")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Divider();Text("DEFAULT DOCUMENT TERMS & CONDITIONS",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
+         Text("These defaults are used as the starting terms for new business documents. You can customize the terms on individual proposals and agreements.",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+         OutlinedTextField(companyQuotationTerms,{companyQuotationTerms=it},label={Text("Quotation terms")},minLines=4,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyInvoiceTerms,{companyInvoiceTerms=it},label={Text("Invoice terms")},minLines=4,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyAmcTerms,{companyAmcTerms=it},label={Text("AMC agreement terms")},minLines=5,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(companyServiceReportTerms,{companyServiceReportTerms=it},label={Text("Service report terms")},minLines=4,modifier=Modifier.fillMaxWidth())
+         Button(onClick={
+          val s=session?:return@Button
+          if(companyProfileName.trim().length<2){error="Enter the company name.";return@Button}
+          loading=true;error="";notice=""
+          scope.launch{try{
+           val orgId=api.organizationId(s)
+           val payload=JSONObject().put("name",companyProfileName.trim()).put("phone",companyProfilePhone.trim()).put("email",companyProfileEmail.trim()).put("website",companyProfileWebsite.trim()).put("gst_number",companyProfileGst.trim()).put("pan_number",companyProfilePan.trim()).put("address",companyProfileAddress.trim()).put("city",companyProfileCity.trim()).put("state",companyProfileState.trim()).put("pincode",companyProfilePincode.trim()).put("country",companyProfileCountry.trim()).put("support_phone",companyProfileSupportPhone.trim()).put("support_email",companyProfileSupportEmail.trim()).put("logo_url",companyProfileLogoUrl.trim()).put("bank_name",companyProfileBankName.trim()).put("bank_account_name",companyProfileBankAccountName.trim()).put("bank_account_number",companyProfileBankAccountNumber.trim()).put("bank_ifsc",companyProfileBankIfsc.trim()).put("bank_branch",companyProfileBankBranch.trim())
+           api.updateRecord("organizations",orgId,payload,s)
+           val settings=api.loadCompanyDocumentSettings(s)?.optJSONObject("settings")?:JSONObject()
+           val terms=settings.optJSONObject("terms")?:JSONObject()
+           terms.put("quotation",companyQuotationTerms).put("invoice",companyInvoiceTerms).put("amc_agreement",companyAmcTerms).put("service_report",companyServiceReportTerms)
+           val theme=settings.optJSONObject("theme")?:JSONObject();theme.put("logoUrl",companyProfileLogoUrl)
+           settings.put("terms",terms).put("theme",theme)
+           api.saveCompanyDocumentSettings(settings,s)
+           notice="Company profile and document defaults saved successfully."
+          }catch(e:Exception){error=e.message?: "Could not save company settings."};loading=false}
+         },enabled=!loading,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){
+          if(loading)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else{Icon(Icons.Default.Save,null);Spacer(Modifier.width(7.dp));Text("Save company profile and document defaults")}
+         }
+        }
+       }
+      }
      }else if(page=="My Details"&&role=="customer"){
       item{
        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)){
