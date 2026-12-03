@@ -110,6 +110,7 @@ class MainActivity:ComponentActivity(){
  var customerEmail by remember{mutableStateOf("")}
  var customerGstin by remember{mutableStateOf("")}
  var customerFlat by remember{mutableStateOf("")}
+ var customerFloor by remember{mutableStateOf("")}
  var customerBuilding by remember{mutableStateOf("")}
  var customerStreet by remember{mutableStateOf("")}
  var customerArea by remember{mutableStateOf("")}
@@ -356,7 +357,7 @@ class MainActivity:ComponentActivity(){
 
  fun load(target:String=page){
   if(target=="Chat"){loading=false;return}
-  if(target=="Profile"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else "";error=""}catch(e:Exception){error=e.message?: "Could not load profile."};loading=false};return}
+  if(target=="My Details"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyCustomerProfile(s);customerName=p.optString("customer_name");customerPhone=p.optString("phone");customerContactPerson=p.optString("contact_person");customerEmail=p.optString("email");customerGstin=p.optString("gstin");customerFlat=p.optString("flat_number");customerFloor=p.optString("floor_number");customerBuilding=p.optString("building_name");customerStreet=p.optString("street");customerArea=p.optString("area");customerLandmark=p.optString("landmark");customerCity=p.optString("city");customerState=p.optString("state");customerPincode=p.optString("pincode");customerCountry=p.optString("country").ifBlank{"India"};customerLatitude=p.optString("latitude").takeUnless{it=="null"}.orEmpty();customerLongitude=p.optString("longitude").takeUnless{it=="null"}.orEmpty();shippingAddress=p.optString("shipping_address");billingAddress=p.optString("billing_address");sameAddress=shippingAddress.isBlank()||shippingAddress==billingAddress;customerLocationStatus=billingAddress;error=""}catch(e:Exception){error=e.message?: "Could not load customer details."};loading=false};return}if(target=="Profile"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyProfile(s);profileFullName=p.optString("full_name").ifBlank{name};profilePhone=p.optString("phone");profileAvatarPath=p.optString("avatar_path");profileAvatarUrl=if(profileAvatarPath.isNotBlank())api.createSignedDownloadUrl("profile-photos",profileAvatarPath,3600,s) else "";error=""}catch(e:Exception){error=e.message?: "Could not load profile."};loading=false};return}
   val s=session?:return
   if(target=="Work Sites"){loading=true;scope.launch{try{siteRows=api.loadCustomerSites(s,role);rows=siteRows;error=""}catch(e:Exception){error=e.message?: "Could not load work sites."};loading=false};return}
   loading=true
@@ -442,7 +443,7 @@ class MainActivity:ComponentActivity(){
   val menu=when(role){
 "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
 "staff"->listOf("Dashboard","My Tasks","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
-   else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
+   else->listOf("Dashboard","My Details","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
    drawerState=drawerState,
