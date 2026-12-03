@@ -722,7 +722,7 @@ class MainActivity:ComponentActivity(){
          }
          selectedCustomerId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0"
         }else if(createMode=="customer"){
-         val customer=api.createCustomer(customerName,customerPhone,customerContactPerson,customerEmail,customerGstin,customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry,customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),customerUsername,customerPassword,s)
+         val customer=api.createCustomer(customerName,customerPhone,customerContactPerson,customerEmail,customerGstin,customerFlat,customerBuilding,customerStreet,customerArea,customerLandmark,customerCity,customerState,customerPincode,customerCountry,if(sameAddress)"" else shippingAddress,customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),customerUsername,customerPassword,s)
          notice="Customer "+customer.optString("customer_name")+" created successfully."
          customerName="";customerPhone="";customerContactPerson="";customerEmail="";customerGstin="";customerFlat="";customerBuilding="";customerStreet="";customerArea="";customerLandmark="";customerCity="";customerState="";customerPincode="";customerCountry="India";customerLatitude="";customerLongitude="";customerLocationStatus="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword=""
         }else if(createMode=="employee"){
@@ -994,7 +994,7 @@ class MainActivity:ComponentActivity(){
                editCustomerName = row.optString("customer_name")
                editCustomerPhone = row.optString("phone")
                editCustomerContactPerson=row.optString("contact_person");editCustomerEmail=row.optString("email");editCustomerGstin=row.optString("gstin")
-               editCustomerFlat=row.optString("flat_number");editCustomerBuilding=row.optString("building_name");editCustomerStreet=row.optString("street");editCustomerArea=row.optString("area");editCustomerLandmark=row.optString("landmark");editCustomerCity=row.optString("city");editCustomerState=row.optString("state");editCustomerPincode=row.optString("pincode");editCustomerCountry=row.optString("country").ifBlank{"India"};editCustomerLatitude=row.optString("latitude").takeUnless{it=="null"}.orEmpty();editCustomerLongitude=row.optString("longitude").takeUnless{it=="null"}.orEmpty()
+               editCustomerFlat=row.optString("flat_number");editCustomerBuilding=row.optString("building_name");editCustomerStreet=row.optString("street").ifBlank{row.optString("billing_address")};editCustomerArea=row.optString("area");editCustomerLandmark=row.optString("landmark");editCustomerCity=row.optString("city");editCustomerState=row.optString("state");editCustomerPincode=row.optString("pincode");editCustomerCountry=row.optString("country").ifBlank{"India"};editCustomerLatitude=row.optString("latitude").takeUnless{it=="null"}.orEmpty();editCustomerLongitude=row.optString("longitude").takeUnless{it=="null"}.orEmpty()
                editBillingAddress = row.optString("billing_address")
                editShippingAddress = row.optString("shipping_address")
                editCustomerStatus = row.optString("status").ifBlank { "active" }
