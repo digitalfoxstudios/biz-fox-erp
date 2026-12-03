@@ -27,8 +27,6 @@ Deno.serve(async(req:Request)=>{
  }
  const {data:existing}=await admin.from("customers").select("id").ilike("portal_username",username).maybeSingle();
  if(existing)return json({error:"This username is already in use."},409);
- const {data:emailUser}=await admin.auth.admin.listUsers({page:1,perPage:1000});
- if(emailUser?.users?.some(u=>u.email===username+"@customer.bizfox.invalid"))return json({error:"This username is already in use."},409);
  const addressParts=[input.flat_number,input.building_name,input.street,input.area,input.landmark,input.city,input.state,input.pincode,input.country].map(v=>String(v||"").trim()).filter(Boolean);
  const address=addressParts.join(", ");
  const {data:customer,error:insertError}=await admin.from("customers").insert({
