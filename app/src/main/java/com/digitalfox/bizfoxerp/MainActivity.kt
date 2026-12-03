@@ -147,6 +147,7 @@ class MainActivity:ComponentActivity(){
  var editCustomerEmail by remember{mutableStateOf("")}
  var editCustomerGstin by remember{mutableStateOf("")}
  var editCustomerFlat by remember{mutableStateOf("")}
+ var editCustomerFloor by remember{mutableStateOf("")}
  var editCustomerBuilding by remember{mutableStateOf("")}
  var editCustomerStreet by remember{mutableStateOf("")}
  var editCustomerArea by remember{mutableStateOf("")}
@@ -1018,7 +1019,7 @@ class MainActivity:ComponentActivity(){
                editCustomerName = row.optString("customer_name")
                editCustomerPhone = row.optString("phone")
                editCustomerContactPerson=row.optString("contact_person");editCustomerEmail=row.optString("email");editCustomerGstin=row.optString("gstin")
-               editCustomerFlat=row.optString("flat_number");editCustomerBuilding=row.optString("building_name");editCustomerStreet=row.optString("street").ifBlank{row.optString("billing_address")};editCustomerArea=row.optString("area");editCustomerLandmark=row.optString("landmark");editCustomerCity=row.optString("city");editCustomerState=row.optString("state");editCustomerPincode=row.optString("pincode");editCustomerCountry=row.optString("country").ifBlank{"India"};editCustomerLatitude=row.optString("latitude").takeUnless{it=="null"}.orEmpty();editCustomerLongitude=row.optString("longitude").takeUnless{it=="null"}.orEmpty()
+               editCustomerFlat=row.optString("flat_number");editCustomerFloor=row.optString("floor_number");editCustomerBuilding=row.optString("building_name");editCustomerStreet=row.optString("street").ifBlank{row.optString("billing_address")};editCustomerArea=row.optString("area");editCustomerLandmark=row.optString("landmark");editCustomerCity=row.optString("city");editCustomerState=row.optString("state");editCustomerPincode=row.optString("pincode");editCustomerCountry=row.optString("country").ifBlank{"India"};editCustomerLatitude=row.optString("latitude").takeUnless{it=="null"}.orEmpty();editCustomerLongitude=row.optString("longitude").takeUnless{it=="null"}.orEmpty()
                editBillingAddress = row.optString("billing_address")
                editShippingAddress = row.optString("shipping_address")
                editCustomerStatus = row.optString("status").ifBlank { "active" }
@@ -1477,13 +1478,7 @@ class MainActivity:ComponentActivity(){
  if(showCustomerMapPicker){
   CustomerMapPicker(customerLatitude.toDoubleOrNull(),customerLongitude.toDoubleOrNull(),onDismiss={showCustomerMapPicker=false},onConfirm={selected->
    customerLatitude=selected.latitude.toString();customerLongitude=selected.longitude.toString()
-   if(selected.street.isNotBlank())customerStreet=selected.street
-   if(selected.area.isNotBlank())customerArea=selected.area
-   if(selected.landmark.isNotBlank())customerLandmark=selected.landmark
-   if(selected.city.isNotBlank())customerCity=selected.city
-   if(selected.state.isNotBlank())customerState=selected.state
-   if(selected.pincode.isNotBlank())customerPincode=selected.pincode
-   if(selected.country.isNotBlank())customerCountry=selected.country
+   customerStreet=selected.street;customerArea=selected.area;customerLandmark=selected.landmark;customerCity=selected.city;customerState=selected.state;customerPincode=selected.pincode;customerCountry=selected.country.ifBlank{"India"}
    customerLocationStatus=selected.formattedAddress.ifBlank{"Map pin selected; verify the address details."}
    showCustomerMapPicker=false
   })
@@ -1491,13 +1486,7 @@ class MainActivity:ComponentActivity(){
  if(showEditCustomerMapPicker){
   CustomerMapPicker(editCustomerLatitude.toDoubleOrNull(),editCustomerLongitude.toDoubleOrNull(),onDismiss={showEditCustomerMapPicker=false},onConfirm={selected->
    editCustomerLatitude=selected.latitude.toString();editCustomerLongitude=selected.longitude.toString()
-   if(selected.street.isNotBlank())editCustomerStreet=selected.street
-   if(selected.area.isNotBlank())editCustomerArea=selected.area
-   if(selected.landmark.isNotBlank())editCustomerLandmark=selected.landmark
-   if(selected.city.isNotBlank())editCustomerCity=selected.city
-   if(selected.state.isNotBlank())editCustomerState=selected.state
-   if(selected.pincode.isNotBlank())editCustomerPincode=selected.pincode
-   if(selected.country.isNotBlank())editCustomerCountry=selected.country
+   editCustomerStreet=selected.street;editCustomerArea=selected.area;editCustomerLandmark=selected.landmark;editCustomerCity=selected.city;editCustomerState=selected.state;editCustomerPincode=selected.pincode;editCustomerCountry=selected.country.ifBlank{"India"}
    showEditCustomerMapPicker=false
   })
  }
@@ -1514,6 +1503,7 @@ class MainActivity:ComponentActivity(){
     Divider()
     Text("REGISTERED ADDRESS",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
     OutlinedTextField(editCustomerFlat,{editCustomerFlat=it},label={Text("Flat / door / unit number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(editCustomerFloor,{editCustomerFloor=it},label={Text("Floor number")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerBuilding,{editCustomerBuilding=it},label={Text("Building / apartment / office name")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerStreet,{editCustomerStreet=it},label={Text("Street / road")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(editCustomerArea,{editCustomerArea=it},label={Text("Area / locality *")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -1538,7 +1528,7 @@ class MainActivity:ComponentActivity(){
    val s=session?:return@TextButton
    loading=true;error=""
    scope.launch{try{
-    val address=listOf(editCustomerFlat,editCustomerBuilding,editCustomerStreet,editCustomerArea,editCustomerLandmark,editCustomerCity,editCustomerState,editCustomerPincode,editCustomerCountry).filter{it.isNotBlank()}.joinToString(", ");api.updateRecord("customers",customer.getString("id"),JSONObject().put("customer_name",editCustomerName.trim()).put("contact_person",editCustomerContactPerson.trim()).put("phone",editCustomerPhone.trim()).put("email",editCustomerEmail.trim()).put("gstin",editCustomerGstin.trim()).put("flat_number",editCustomerFlat.trim()).put("building_name",editCustomerBuilding.trim()).put("street",editCustomerStreet.trim()).put("area",editCustomerArea.trim()).put("landmark",editCustomerLandmark.trim()).put("city",editCustomerCity.trim()).put("state",editCustomerState.trim()).put("pincode",editCustomerPincode.trim()).put("country",editCustomerCountry.trim()).put("billing_address",address).put("shipping_address",editShippingAddress.trim().ifBlank{address}).put("latitude",editCustomerLatitude.toDoubleOrNull()?:JSONObject.NULL).put("longitude",editCustomerLongitude.toDoubleOrNull()?:JSONObject.NULL).put("status",editCustomerStatus),s)
+    val address=listOf(editCustomerFlat,editCustomerBuilding,editCustomerStreet,editCustomerArea,editCustomerLandmark,editCustomerCity,editCustomerState,editCustomerPincode,editCustomerCountry).filter{it.isNotBlank()}.joinToString(", ");api.updateRecord("customers",customer.getString("id"),JSONObject().put("customer_name",editCustomerName.trim()).put("contact_person",editCustomerContactPerson.trim()).put("phone",editCustomerPhone.trim()).put("email",editCustomerEmail.trim()).put("gstin",editCustomerGstin.trim()).put("flat_number",editCustomerFlat.trim()).put("floor_number",editCustomerFloor.trim()).put("building_name",editCustomerBuilding.trim()).put("street",editCustomerStreet.trim()).put("area",editCustomerArea.trim()).put("landmark",editCustomerLandmark.trim()).put("city",editCustomerCity.trim()).put("state",editCustomerState.trim()).put("pincode",editCustomerPincode.trim()).put("country",editCustomerCountry.trim()).put("billing_address",address).put("shipping_address",editShippingAddress.trim().ifBlank{address}).put("latitude",editCustomerLatitude.toDoubleOrNull()?:JSONObject.NULL).put("longitude",editCustomerLongitude.toDoubleOrNull()?:JSONObject.NULL).put("status",editCustomerStatus),s)
     editCustomer=null;notice="Customer details updated.";rows=api.loadWorkspace(s,"Customers",role)
    }catch(e:Exception){error=e.message?:"Customer update failed."}
     loading=false
