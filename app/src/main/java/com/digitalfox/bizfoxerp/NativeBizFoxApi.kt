@@ -396,18 +396,9 @@ class NativeBizFoxApi(context:Context){
    .put("area",area.trim()).put("landmark",landmark.trim()).put("city",city.trim()).put("state",state.trim())
    .put("pincode",pincode.trim()).put("country",country.trim().ifBlank{"India"}).put("shipping_address",shippingAddress.trim().ifBlank{address})
    .put("latitude",latitude?:JSONObject.NULL).put("longitude",longitude?:JSONObject.NULL)
-  if(role=="staff"){
-   payload.put("username",username.trim().lowercase()).put("password",password)
-   val result=invokeFunction("admin-create-customer",payload,s)
-   return result.optJSONObject("customer")?:throw IOException("Customer was not returned by the server.")
-  }
-  payload.put("customer_code","CUS-"+System.currentTimeMillis()).put("billing_address",address).put("status","active").put("created_by",s.userId)
-  val inserted=insertRecord("customers",payload,s)
-  if(inserted.length()==0)throw IOException("Customer record was not saved.")
-  val customer=inserted.getJSONObject(0)
-  try{invokeFunction("admin-create-customer",JSONObject().put("organization_id",org).put("customer_id",customer.getString("id")).put("username",username.trim().lowercase()).put("password",password),s)}
-  catch(e:Exception){try{deleteRecord("customers",customer.getString("id"),s)}catch(_:Exception){};throw e}
-  return customer
+   .put("username",username.trim().lowercase()).put("password",password)
+  val result=invokeFunction("admin-create-customer",payload,s)
+  return result.optJSONObject("customer")?:throw IOException("Customer was not returned by the server.")
  }
 
  suspend fun uploadImage(bucket:String,path:String,bytes:ByteArray,s:NativeSession):String =
