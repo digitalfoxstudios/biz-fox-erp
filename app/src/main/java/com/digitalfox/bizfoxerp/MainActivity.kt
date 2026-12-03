@@ -10,6 +10,14 @@ import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import java.util.Locale
 import android.content.Intent
+import android.app.DownloadManager
+import android.os.Environment
+import android.os.Build
+import android.content.Context
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.provider.OpenableColumns
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
@@ -87,6 +95,13 @@ class MainActivity:ComponentActivity(){
  var name by remember{mutableStateOf("")}
  var page by remember{mutableStateOf("Dashboard")}
  var loading by remember{mutableStateOf(false)}
+ var updateStatus by remember{mutableStateOf("Check whether a newer Biz FOX ERP version is available.")}
+ var updateAvailable by remember{mutableStateOf(false)}
+ var latestVersion by remember{mutableStateOf("")}
+ var latestApkUrl by remember{mutableStateOf("")}
+ var updateBusy by remember{mutableStateOf(false)}
+ var updateDownloadId by remember{mutableStateOf(0L)}
+
  var error by remember{mutableStateOf("")}
  var notice by remember{mutableStateOf("")}
  var unreadChatCount by remember{mutableStateOf(0)}
@@ -356,6 +371,86 @@ class MainActivity:ComponentActivity(){
  var assignSelected by remember{mutableStateOf("")}
  val drawerState= rememberDrawerState(DrawerValue.Closed)
 
+
+ fun versionParts(value:String)=value.trim().removePrefix("v").split(".").map{it.toIntOrNull()?:0}
+ fun isNewerVersion(remote:String,current:String):Boolean{
+  val a=versionParts(remote);val b=versionParts(current)
+  for(i in 0 until maxOf(a.size,b.size)){val x=a.getOrElse(i){0};val y=b.getOrElse(i){0};if(x!=y)return x>y}
+  return false
+ }
+ fun checkForAppUpdate(){
+  if(updateBusy)return
+  updateBusy=true;updateStatus="Checking GitHub for the latest signed release..."
+  scope.launch{
+   try{
+    val result=withContext(Dispatchers.IO){
+     val request=Request.Builder().url("https://api.github.com/repos/digitalfoxstudios/biz-fox-erp/releases/latest").header("Accept","application/vnd.github+json").build()
+     OkHttpClient().newCall(request).execute().use{response->
+      if(!response.isSuccessful)throw IllegalStateException("Update check failed (HTTP "+response.code+").")
+      val json=JSONObject(response.body?.string().orEmpty())
+      val tag=json.optString("tag_name").removePrefix("v")
+      val assets=json.optJSONArray("assets")?:JSONArray()
+      var apk=""
+      for(i in 0 until assets.length()){val item=assets.optJSONObject(i)?:continue;if(item.optString("name")=="biz-fox-erp.apk"){apk=item.optString("browser_download_url");break}}
+      Pair(tag,apk)
+     }
+    }
+    latestVersion=result.first;latestApkUrl=result.second
+    updateAvailable=isNewerVersion(latestVersion,BuildConfig.VERSION_NAME)&&latestApkUrl.isNotBlank()
+    updateStatus=when{
+     latestVersion.isBlank()->"Could not identify the latest app version."
+     latestApkUrl.isBlank()->"Latest release found, but its APK asset is missing."
+     updateAvailable->"Version "+latestVersion+" is available. Your data remains on the device/server during an in-place update."
+     else->"You are using the latest version ( "+BuildConfig.VERSION_NAME+" )."
+    }
+   }catch(e:Exception){updateStatus=e.message?: "Could not check for updates."}
+   updateBusy=false
+  }
+ }
+ fun downloadAndInstallAppUpdate(){
+  if(updateBusy||latestApkUrl.isBlank())return
+  updateBusy=true;updateStatus="Preparing secure APK download..."
+  scope.launch{
+   try{
+    val manager=context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val request=DownloadManager.Request(Uri.parse(latestApkUrl))
+     .setTitle("Biz FOX ERP "+latestVersion)
+     .setDescription("Downloading the official signed app update")
+     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+     .setMimeType("application/vnd.android.package-archive")
+     .setDestinationInExternalFilesDir(context,Environment.DIRECTORY_DOWNLOADS,"biz-fox-erp-update.apk")
+    val id=manager.enqueue(request);updateDownloadId=id;updateStatus="Downloading version "+latestVersion+"..."
+    val completed=withContext(Dispatchers.IO){
+     var finished=false;var uri:Uri?=null;var failure=""
+     while(!finished){
+      val query=DownloadManager.Query().setFilterById(id)
+      manager.query(query).use{cursor->
+       if(cursor!=null&&cursor.moveToFirst()){
+        when(cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))){
+         DownloadManager.STATUS_SUCCESSFUL->{uri=manager.getUriForDownloadedFile(id);finished=true}
+         DownloadManager.STATUS_FAILED->{failure="APK download failed (code "+cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))+").";finished=true}
+        }
+       }else{failure="APK download could not be found.";finished=true}
+      }
+      if(!finished)delay(1000)
+     }
+     if(failure.isNotBlank())throw IllegalStateException(failure)
+     uri?:throw IllegalStateException("Downloaded APK could not be opened.")
+    }
+    updateBusy=false
+    val canInstall=Build.VERSION.SDK_INT<26||context.packageManager.canRequestPackageInstalls()
+    if(!canInstall){
+     updateStatus="Download complete. Allow Biz FOX ERP to install updates, then tap Install update again."
+     context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+     return@launch
+    }
+    val install=Intent(Intent.ACTION_VIEW).setDataAndType(completed,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(install)
+    updateStatus="APK downloaded. Android installer opened; confirm the update to finish."
+   }catch(e:Exception){updateStatus=e.message?: "Could not download or install the update."}
+   updateBusy=false
+  }
+ }
  fun load(target:String=page){
   if(target=="Chat"){loading=false;return}
   if(target=="My Details"){val s=session?:return;loading=true;scope.launch{try{val p=api.loadMyCustomerProfile(s);customerName=p.optString("customer_name");customerPhone=p.optString("phone");customerContactPerson=p.optString("contact_person");customerEmail=p.optString("email");customerGstin=p.optString("gstin");customerFlat=p.optString("flat_number");customerFloor=p.optString("floor_number");customerBuilding=p.optString("building_name");customerStreet=p.optString("street");customerArea=p.optString("area");customerLandmark=p.optString("landmark");customerCity=p.optString("city");customerState=p.optString("state");customerPincode=p.optString("pincode");customerCountry=p.optString("country").ifBlank{"India"};customerLatitude=p.optString("latitude").takeUnless{it=="null"}.orEmpty();customerLongitude=p.optString("longitude").takeUnless{it=="null"}.orEmpty();shippingAddress=p.optString("shipping_address");billingAddress=p.optString("billing_address");sameAddress=shippingAddress.isBlank()||shippingAddress==billingAddress;customerLocationStatus=billingAddress;error=""}catch(e:Exception){error=e.message?: "Could not load customer details."};loading=false};return}
@@ -799,7 +894,18 @@ class MainActivity:ComponentActivity(){
      Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Language,null,tint=Navy);Spacer(Modifier.width(12.dp));Text("Language",color=Navy,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));Text("English",color=Color(0xFF68778C))}
      Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.DarkMode,null,tint=Navy);Spacer(Modifier.width(12.dp));Text("Theme",color=Navy,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));Text("Auto",color=Color(0xFF68778C))}
      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Device notifications",color=Navy,fontWeight=FontWeight.SemiBold);Text("Assigned work, messages and important updates",color=Color.Gray,style=MaterialTheme.typography.bodySmall)};Switch(checked=notificationsEnabled,onCheckedChange={enabled->notificationsEnabled=enabled;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putBoolean("notifications_enabled",enabled).apply();if(enabled&&android.os.Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)})}
-     Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+     
+       Divider();Text("APP UPDATES",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+       Text("Installed version "+BuildConfig.VERSION_NAME,color=Navy,fontWeight=FontWeight.SemiBold)
+       Text(updateStatus,color=if(updateAvailable)Teal else Color(0xFF68778C),style=MaterialTheme.typography.bodySmall)
+       OutlinedButton(onClick={checkForAppUpdate()},enabled=!updateBusy,modifier=Modifier.fillMaxWidth()){
+        if(updateBusy)CircularProgressIndicator(Modifier.size(17.dp),strokeWidth=2.dp)else Icon(Icons.Default.SystemUpdate,null)
+        Spacer(Modifier.width(8.dp));Text("Check for updates")
+       }
+       if(updateAvailable)Button(onClick={downloadAndInstallAppUpdate()},enabled=!updateBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){
+        Icon(Icons.Default.Download,null);Spacer(Modifier.width(8.dp));Text("Download and install v"+latestVersion)
+       }
+       Divider();Text("APPLICATION",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Text("Biz FOX ERP",color=Navy,fontWeight=FontWeight.SemiBold);Text("Version "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")",color=Color.Gray,style=MaterialTheme.typography.bodySmall)
         Text("DATE DISPLAY",color=Teal,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
         Box{OutlinedButton(onClick={dateFormatMenu=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.CalendarMonth,null);Spacer(Modifier.width(8.dp));Text(dateFormat);Spacer(Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
          DropdownMenu(expanded=dateFormatMenu,onDismissRequest={dateFormatMenu=false}){listOf("dd MMM yyyy","dd/MM/yyyy","MM/dd/yyyy","yyyy-MM-dd").forEach{fmt->DropdownMenuItem(text={Text(fmt+"  ·  "+when(fmt){"dd/MM/yyyy"->"02/12/2026";"MM/dd/yyyy"->"12/02/2026";"yyyy-MM-dd"->"2026-12-02";else->"02 Dec 2026"})},onClick={dateFormat=fmt;context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).edit().putString("date_format",fmt).apply();dateFormatMenu=false})}}
