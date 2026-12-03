@@ -192,6 +192,15 @@ class MainActivity:ComponentActivity(){
  var createMode by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
  var description by remember{mutableStateOf("")}
+ var taskServiceType by remember{mutableStateOf("CCTV Installation")}
+ var taskPriority by remember{mutableStateOf("normal")}
+ var taskDueDate by remember{mutableStateOf(LocalDate.now().plusDays(1).toString())}
+ var taskServiceMenu by remember{mutableStateOf(false)}
+ var taskPriorityMenu by remember{mutableStateOf(false)}
+ var complaintCategory by remember{mutableStateOf("CCTV Camera")}
+ var complaintPriority by remember{mutableStateOf("normal")}
+ var complaintCategoryMenu by remember{mutableStateOf(false)}
+ var complaintPriorityMenu by remember{mutableStateOf(false)}
  var reportTask by remember{mutableStateOf<JSONObject?>(null)}
  var reportText by remember{mutableStateOf("")}
  var reportIsComplaint by remember{mutableStateOf(false)}
@@ -821,7 +830,15 @@ class MainActivity:ComponentActivity(){
      }else{
       OutlinedTextField(title,{title=it},label={Text(if(createMode=="task")"Task title" else "Complaint subject")},modifier=Modifier.fillMaxWidth())
       OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=3)
-
+      if(createMode=="task"){
+       Box{OutlinedButton(onClick={taskServiceMenu=true},modifier=Modifier.fillMaxWidth()){Text("Service type: "+taskServiceType,modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=taskServiceMenu,onDismissRequest={taskServiceMenu=false}){listOf("CCTV Installation","CCTV Repair / Maintenance","DVR / NVR Configuration","IP Camera / Networking","Biometric / Access Control","Video Door Phone / Intercom","Home Automation","Office Automation","Fire / Intrusion Alarm","Structured Cabling","AMC Preventive Maintenance","Site Survey","Other").forEach{v->DropdownMenuItem(text={Text(v)},onClick={taskServiceType=v;taskServiceMenu=false})}}}
+       Box{OutlinedButton(onClick={taskPriorityMenu=true},modifier=Modifier.fillMaxWidth()){Text("Priority: "+taskPriority.uppercase(),modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=taskPriorityMenu,onDismissRequest={taskPriorityMenu=false}){listOf("low","normal","high","urgent").forEach{v->DropdownMenuItem(text={Text(v.uppercase())},onClick={taskPriority=v;taskPriorityMenu=false})}}}
+       OutlinedTextField(taskDueDate,{taskDueDate=it},label={Text("Scheduled / due date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      }
+      if(createMode=="complaint"){
+       Box{OutlinedButton(onClick={complaintCategoryMenu=true},modifier=Modifier.fillMaxWidth()){Text("Issue category: "+complaintCategory,modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=complaintCategoryMenu,onDismissRequest={complaintCategoryMenu=false}){listOf("CCTV Camera","DVR / NVR","IP Camera / Networking","Biometric / Access Control","Video Door Phone / Intercom","Home / Office Automation","Alarm / Sensor","AMC / Preventive Maintenance","Other").forEach{v->DropdownMenuItem(text={Text(v)},onClick={complaintCategory=v;complaintCategoryMenu=false})}}}
+       Box{OutlinedButton(onClick={complaintPriorityMenu=true},modifier=Modifier.fillMaxWidth()){Text("Priority: "+complaintPriority.uppercase(),modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=complaintPriorityMenu,onDismissRequest={complaintPriorityMenu=false}){listOf("low","normal","high","urgent").forEach{v->DropdownMenuItem(text={Text(v.uppercase())},onClick={complaintPriority=v;complaintPriorityMenu=false})}}}
+      }
       if(createMode=="task"){
        Text("Link this task to a customer",color=Navy,fontWeight=FontWeight.SemiBold)
        if(customerOptions.isEmpty())Text("No customers found. Add a customer first, then create the task.",color=Orange,style=MaterialTheme.typography.bodySmall)
@@ -884,6 +901,7 @@ class MainActivity:ComponentActivity(){
       if(createMode=="equipment"&&(selectedCustomerId.isBlank()||equipmentType.isBlank()||equipmentCode.isBlank()||runCatching{LocalDate.parse(equipmentInstalledDate)}.isFailure)){error="Select a customer, equipment type and valid installation date.";return@Button}
       if(createMode=="amc"&&amcContractType!="AMC"&&runCatching{LocalDate.parse(amcWarrantyStartDate)}.isFailure){error="Enter a valid after-sales service start date (YYYY-MM-DD).";return@Button}
       if(createMode=="task"&&selectedCustomerId.isBlank()){error="Select the customer for this task.";return@Button}
+      if(createMode=="task"&&runCatching{LocalDate.parse(taskDueDate)}.isFailure){error="Enter a valid scheduled date (YYYY-MM-DD).";return@Button}
       if(createMode=="complaint"&&role=="admin"&&selectedCustomerId.isBlank()){error="Select the customer for this complaint.";return@Button}
       if(createMode!="employee"&&createMode!="customer"&&createMode!="site"&&createMode!="amc"&&createMode!="stock"&&createMode!="equipment"&&(title.isBlank()||description.isBlank())){error="Enter a title and description.";return@Button}
       val s=session?:return@Button
@@ -948,7 +966,7 @@ class MainActivity:ComponentActivity(){
          notice="Installed equipment registered. One-year warranty end date calculated automatically."
          equipmentCode="";equipmentBrand="";equipmentModel="";equipmentSerial="";equipmentNotes="";selectedCustomerId="";selectedSiteId=""
         }else if(createMode=="task"){
-         val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority","normal").put("customer_id",selectedCustomerId).put("created_by",s.userId)
+         val payload=JSONObject().put("organization_id",org).put("title",title.trim()).put("description",description.trim()).put("status","pending").put("priority",taskPriority).put("service_type",taskServiceType).put("scheduled_date",LocalDate.parse(taskDueDate).toString()).put("due_at",LocalDate.parse(taskDueDate).atStartOfDay(java.time.ZoneId.of("Asia/Kolkata")).toInstant().toString()).put("customer_id",selectedCustomerId).put("created_by",s.userId)
          if(selectedSiteId.isNotBlank()){
           val site=siteRows.firstOrNull{it.optString("id")==selectedSiteId&&it.optString("customer_id")==selectedCustomerId}?:throw IllegalStateException("Selected work site is not available for this customer.")
           payload.put("site_id",selectedSiteId).put("site_address",site.optString("site_address")).put("site_contact_name",site.optString("contact_person")).put("site_contact_phone",site.optString("contact_phone"))
@@ -958,7 +976,7 @@ class MainActivity:ComponentActivity(){
          api.insertRecord("tasks",payload,s)
 
         }else{
-         val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category","General service").put("priority","normal").put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
+         val payload=JSONObject().put("organization_id",org).put("tracking_number","BF-"+System.currentTimeMillis().toString()).put("applicant_name",name).put("subject",title.trim()).put("description",description.trim()).put("status","received").put("category",complaintCategory).put("priority",complaintPriority).put("source",if(role=="customer")"customer_portal" else "admin_created").put("created_by",s.userId)
          if(role=="admin"){payload.put("customer_id",selectedCustomerId);if(selectedSiteId.isNotBlank())payload.put("site_id",selectedSiteId)}
          if(role=="customer"){
           val cid=api.customerId(s)?:throw IllegalStateException("Customer profile is not linked.")
