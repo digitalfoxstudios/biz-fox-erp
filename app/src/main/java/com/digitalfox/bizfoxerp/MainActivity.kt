@@ -1746,6 +1746,55 @@ class MainActivity:ComponentActivity(){
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Save daily expense")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
+ if(stockMovementTarget!=null){
+  val item=stockMovementTarget!!
+  AlertDialog(onDismissRequest={stockMovementTarget=null},title={Text(when(stockMovementType){"receipt"->"Receive stock";"issue"->"Issue stock";else->"Adjust physical stock"},color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(item.optString("item_name")+" · Available "+item.optString("quantity")+" "+item.optString("unit"),color=Color.Gray)
+    OutlinedTextField(stockMovementQuantity,{stockMovementQuantity=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text(if(stockMovementType=="adjustment")"Counted physical quantity" else "Quantity")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockMovementReference,{stockMovementReference=it},label={Text("Reference / supplier / assignment")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockMovementNotes,{stockMovementNotes=it},label={Text("Notes")},minLines=2,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading&&(stockMovementQuantity.toDoubleOrNull()?:0.0)>0,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{
+   val payload=JSONObject().put("organization_id",api.organizationId(s)).put("stock_item_id",item.getString("id")).put("movement_type",stockMovementType).put("quantity",stockMovementQuantity.toDouble()).put("reference_number",stockMovementReference.trim().ifBlank{JSONObject.NULL}).put("notes",stockMovementNotes.trim().ifBlank{JSONObject.NULL}).put("created_by",s.userId)
+   api.insertRecord("stock_movements",payload,s)
+   stockMovementTarget=null;notice=when(stockMovementType){"receipt"->"Stock received and quantity updated.";"issue"->"Stock issued and quantity updated.";else->"Physical stock balance adjusted."};load("Inventory")
+  }catch(e:Exception){error=e.message?: "Stock movement failed."};loading=false}}){Text("Save movement")}},dismissButton={TextButton(onClick={stockMovementTarget=null}){Text("Cancel")}})
+ }
+ if(stockEditTarget!=null){
+  val item=stockEditTarget!!
+  AlertDialog(onDismissRequest={stockEditTarget=null},title={Text("Edit inventory item",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    OutlinedTextField(stockEditName,{stockEditName=it},label={Text("Item name")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditCategory,{stockEditCategory=it},label={Text("Category")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditBrand,{stockEditBrand=it},label={Text("Brand")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditModel,{stockEditModel=it},label={Text("Model")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditUnit,{stockEditUnit=it},label={Text("Unit")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditReorder,{stockEditReorder=it},label={Text("Reorder alert quantity")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditLocation,{stockEditLocation=it},label={Text("Store location")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditCost,{stockEditCost=it},label={Text("Unit cost (₹)")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(stockEditPrice,{stockEditPrice=it},label={Text("Selling price (₹)")},modifier=Modifier.fillMaxWidth())
+    Text("Use Receive / Issue / Adjust for stock quantity changes so every movement is recorded.",color=Teal,style=MaterialTheme.typography.bodySmall)
+   }
+  },confirmButton={TextButton(enabled=!loading&&stockEditName.trim().length>=2,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{
+   api.updateRecord("stock_items",item.getString("id"),JSONObject().put("item_name",stockEditName.trim()).put("category",stockEditCategory.trim()).put("brand",stockEditBrand.trim()).put("model",stockEditModel.trim()).put("unit",stockEditUnit.trim()).put("reorder_level",stockEditReorder.toDouble()).put("location",stockEditLocation.trim()).put("unit_cost",stockEditCost.toDouble()).put("selling_price",stockEditPrice.toDouble()),s)
+   stockEditTarget=null;notice="Inventory item updated.";load("Inventory")
+  }catch(e:Exception){error=e.message?: "Could not update inventory item."};loading=false}}){Text("Save changes")}},dismissButton={TextButton(onClick={stockEditTarget=null}){Text("Cancel")}})
+ }
+ if(equipmentEditTarget!=null){
+  val equipment=equipmentEditTarget!!
+  AlertDialog(onDismissRequest={equipmentEditTarget=null},title={Text("Edit installed equipment",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    OutlinedTextField(equipmentEditModel,{equipmentEditModel=it},label={Text("Model")},modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(equipmentEditSerial,{equipmentEditSerial=it},label={Text("Serial number")},modifier=Modifier.fillMaxWidth())
+    Box{var statusMenu by remember{mutableStateOf(false)};OutlinedButton(onClick={statusMenu=true},modifier=Modifier.fillMaxWidth()){Text("Status: "+equipmentEditStatus.replace("_"," "),modifier=Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)};DropdownMenu(expanded=statusMenu,onDismissRequest={statusMenu=false}){listOf("active","under_maintenance","replaced","decommissioned").forEach{v->DropdownMenuItem(text={Text(v.replace("_"," "))},onClick={equipmentEditStatus=v;statusMenu=false})}}}
+    OutlinedTextField(equipmentEditNotes,{equipmentEditNotes=it},label={Text("Notes")},minLines=2,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{
+   api.updateRecord("customer_equipment",equipment.getString("id"),JSONObject().put("model",equipmentEditModel.trim()).put("serial_number",equipmentEditSerial.trim()).put("status",equipmentEditStatus).put("notes",equipmentEditNotes.trim()),s)
+   equipmentEditTarget=null;notice="Equipment record updated.";load("Equipment Register")
+  }catch(e:Exception){error=e.message?: "Could not update equipment record."};loading=false}}){Text("Save changes")}},dismissButton={TextButton(onClick={equipmentEditTarget=null}){Text("Cancel")}})
+ }
  if(amcApprovalTarget!=null){
   val contract=amcApprovalTarget!!
   AlertDialog(onDismissRequest={amcApprovalTarget=null},title={Text("Approve AMC proposal",color=Navy,fontWeight=FontWeight.Bold)},text={
