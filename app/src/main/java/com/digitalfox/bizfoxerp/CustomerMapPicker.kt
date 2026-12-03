@@ -93,7 +93,7 @@ fun CustomerMapPicker(
     var message by remember { mutableStateOf("Drag the map to move the pin to the exact customer address.") }
     val startPoint = remember(initialLatitude, initialLongitude) {
         if (initialLatitude != null && initialLongitude != null) GeoPoint(initialLatitude, initialLongitude)
-        else GeoPoint(19.2183, 73.0867)
+        else GeoPoint(20.5937, 78.9629)
     }
     val map = remember {
         Configuration.getInstance().userAgentValue = context.packageName
