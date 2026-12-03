@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
-import android.os.CancellationSignal
+import android.location.LocationListener
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import java.util.Locale
 import android.content.Intent
@@ -264,45 +266,43 @@ class MainActivity:ComponentActivity(){
  var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
  var notificationsEnabled by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled",true))}
  val scope= rememberCoroutineScope()
+ fun requestFreshLocation(onResult:(Location?)->Unit){
+  val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+  val fine=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+  val coarse=ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
+  if(!fine&&!coarse){onResult(null);return}
+  val providers=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).filter{p->try{manager.isProviderEnabled(p)}catch(_:Exception){false}}
+  if(providers.isEmpty()){onResult(null);return}
+  val handler=Handler(Looper.getMainLooper());var best:Location?=null;var finished=false
+  lateinit var listener:LocationListener
+  fun finish(){if(finished)return;finished=true;try{manager.removeUpdates(listener)}catch(_:Exception){};handler.removeCallbacksAndMessages(null);onResult(best)}
+  listener=object:LocationListener{
+   override fun onLocationChanged(location:Location){val old=best;if(old==null||location.accuracy<old.accuracy)best=location;if(location.accuracy<=35f)finish()}
+   override fun onProviderEnabled(provider:String){}
+   override fun onProviderDisabled(provider:String){}
+   @Deprecated("Deprecated in Android") override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?){}
+  }
+  try{providers.forEach{p->manager.requestLocationUpdates(p,1000L,0f,listener,Looper.getMainLooper())};handler.postDelayed({finish()},20000L)}
+  catch(_:Exception){try{manager.removeUpdates(listener)}catch(_:Exception){};handler.removeCallbacksAndMessages(null);onResult(null)}
+ }
  fun captureCustomerLocation(){
-  try{val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
-   if(android.os.Build.VERSION.SDK_INT>=30){manager.getCurrentLocation(LocationManager.GPS_PROVIDER,CancellationSignal(),context.mainExecutor){location:Location?->
-    if(location==null)customerLocationStatus="Could not get a GPS fix. Enter the address manually."
-    else{customerLatitude=location.latitude.toString();customerLongitude=location.longitude.toString();customerLocationStatus="Map coordinates captured.";scope.launch{try{val a=withContext(kotlinx.coroutines.Dispatchers.IO){@Suppress("DEPRECATION") Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()};if(a!=null){if(customerArea.isBlank())customerArea=listOfNotNull(a.subLocality,a.thoroughfare).distinct().joinToString(", ");if(customerCity.isBlank())customerCity=a.locality?:a.subAdminArea.orEmpty();if(customerState.isBlank())customerState=a.adminArea.orEmpty();if(customerPincode.isBlank())customerPincode=a.postalCode.orEmpty();if(customerCountry.isBlank())customerCountry=a.countryName.orEmpty()}}catch(_:Exception){}}}
-   }}else{val location=manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(location==null)customerLocationStatus="GPS fix unavailable. Enter the address manually." else{customerLatitude=location.latitude.toString();customerLongitude=location.longitude.toString();customerLocationStatus="Last known map coordinates captured."}}
-  }catch(e:SecurityException){customerLocationStatus="Location permission is required."}catch(e:Exception){customerLocationStatus=e.message?: "Could not capture location."}
+  customerLocationStatus="Finding your location using GPS and network..."
+  try{requestFreshLocation{location->
+   if(location==null)customerLocationStatus="Location unavailable. Turn on Location in Android settings, allow precise location if possible, and try again."
+   else{customerLatitude=location.latitude.toString();customerLongitude=location.longitude.toString();customerLocationStatus=if(location.accuracy>100f)"Location captured (approx. "+location.accuracy.toInt()+" m accuracy)." else "Current location captured."
+    scope.launch{try{val a=withContext(kotlinx.coroutines.Dispatchers.IO){@Suppress("DEPRECATION") Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()};if(a!=null){if(customerArea.isBlank())customerArea=listOfNotNull(a.subLocality,a.thoroughfare).distinct().joinToString(", ");if(customerCity.isBlank())customerCity=a.locality?:a.subAdminArea.orEmpty();if(customerState.isBlank())customerState=a.adminArea.orEmpty();if(customerPincode.isBlank())customerPincode=a.postalCode.orEmpty();if(customerCountry.isBlank())customerCountry=a.countryName.orEmpty()}}catch(_:Exception){}}
+   }
+  }}catch(e:SecurityException){customerLocationStatus="Location permission is required. Allow location access in Android settings."}catch(e:Exception){customerLocationStatus=e.message?: "Could not capture location."}
  }
  val customerLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){p->if(p[Manifest.permission.ACCESS_FINE_LOCATION]==true||p[Manifest.permission.ACCESS_COARSE_LOCATION]==true)captureCustomerLocation()else customerLocationStatus="Location permission denied. Manual address entry is available."}
  fun captureSiteLocation(){
-  try{
-   val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
-   if(android.os.Build.VERSION.SDK_INT>=30){
-    manager.getCurrentLocation(LocationManager.GPS_PROVIDER,CancellationSignal(),context.mainExecutor){location:Location?->
-     if(location==null){siteLocationStatus="Could not get a GPS fix. Check that device location is enabled and try again."}
-     else{
-      siteLatitude=location.latitude.toString();siteLongitude=location.longitude.toString()
-      siteLocationStatus="GPS coordinates captured."
-      scope.launch{
-       try{
-        val address=withContext(kotlinx.coroutines.Dispatchers.IO){
-         @Suppress("DEPRECATION")
-         Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()
-        }
-        if(address!=null){
-         val line=listOfNotNull(address.featureName,address.subLocality,address.locality,address.subAdminArea,address.adminArea,address.postalCode).distinct().joinToString(", ")
-         if(line.isNotBlank())siteAddress=line
-        }
-       }catch(_:Exception){}
-      }
-     }
-    }
-   }else{
-    val location=manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-    if(location==null)siteLocationStatus="GPS fix unavailable on this Android version. Enter the address manually."
-    else{siteLatitude=location.latitude.toString();siteLongitude=location.longitude.toString();siteLocationStatus="Last known GPS coordinates captured."}
+  siteLocationStatus="Finding this worksite using GPS and network..."
+  try{requestFreshLocation{location->
+   if(location==null)siteLocationStatus="Location unavailable. Turn on Location in Android settings, allow precise location if possible, and try again."
+   else{siteLatitude=location.latitude.toString();siteLongitude=location.longitude.toString();siteLocationStatus=if(location.accuracy>100f)"Location captured (approx. "+location.accuracy.toInt()+" m accuracy)." else "Current location captured."
+    scope.launch{try{val address=withContext(kotlinx.coroutines.Dispatchers.IO){@Suppress("DEPRECATION") Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()};if(address!=null){val line=listOfNotNull(address.featureName,address.subLocality,address.locality,address.subAdminArea,address.adminArea,address.postalCode).distinct().joinToString(", ");if(line.isNotBlank())siteAddress=line}}catch(_:Exception){}}
    }
-  }catch(e:SecurityException){siteLocationStatus="Location permission is required."}
-  catch(e:Exception){siteLocationStatus=e.message?: "Could not capture location."}
+  }}catch(e:SecurityException){siteLocationStatus="Location permission is required. Allow location access in Android settings."}catch(e:Exception){siteLocationStatus=e.message?: "Could not capture location."}
  }
  val siteLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){permissions->
   if(permissions[Manifest.permission.ACCESS_FINE_LOCATION]==true||permissions[Manifest.permission.ACCESS_COARSE_LOCATION]==true)captureSiteLocation()
