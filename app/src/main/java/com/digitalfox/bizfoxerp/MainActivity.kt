@@ -1215,6 +1215,8 @@ class MainActivity:ComponentActivity(){
           val siteContact=row.optString("_site_contact_name").ifBlank{row.optString("site_contact_name").takeUnless{it=="null"}.orEmpty()}
           val siteDesignation=row.optString("_site_contact_designation")
           val sitePhone=row.optString("_site_contact_phone").ifBlank{row.optString("site_contact_phone").takeUnless{it=="null"}.orEmpty()}
+          if(row.optString("service_type").isNotBlank())Text("SERVICE TYPE · "+row.optString("service_type"),color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(top=7.dp))
+          if(row.optString("priority").isNotBlank())Text("Priority · "+row.optString("priority").uppercase(),color=if(row.optString("priority")=="urgent"||row.optString("priority")=="high")Orange else Color.Gray,style=MaterialTheme.typography.bodySmall)
           Column(Modifier.fillMaxWidth().padding(top=10.dp).background(Color(0xFFF3F6FB),RoundedCornerShape(10.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
            Text("CUSTOMER",color=Blue,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
            Text(customerName,color=Navy,fontWeight=FontWeight.SemiBold)
