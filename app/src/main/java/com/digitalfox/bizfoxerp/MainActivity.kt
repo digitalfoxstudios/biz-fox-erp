@@ -1627,6 +1627,57 @@ class MainActivity:ComponentActivity(){
    }catch(e:Exception){error=e.message?: "Expense could not be submitted."};loading=false}
   }){Text("Save daily expense")}},dismissButton={TextButton(onClick={expenseTarget=null}){Text("Cancel")}})
  }
+ if(amcApprovalTarget!=null){
+  val contract=amcApprovalTarget!!
+  AlertDialog(onDismissRequest={amcApprovalTarget=null},title={Text("Approve AMC proposal",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(contract.optString("contract_number")+" · "+contract.optString("_customer_name").ifBlank{"Customer"},color=Color.Gray)
+    Text("The selected approval date becomes the service start date. Completion is calculated exactly one calendar year later.",color=Teal,style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(amcApprovalDate,{amcApprovalDate=it},label={Text("Customer approval date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading,onClick={
+   val s=session?:return@TextButton
+   val approved=runCatching{LocalDate.parse(amcApprovalDate)}.getOrNull()
+   if(approved==null){error="Enter a valid approval date in YYYY-MM-DD format."}else{
+    loading=true;scope.launch{try{
+     api.updateRecord("service_contracts",contract.getString("id"),JSONObject().put("status","active").put("approved_date",approved.toString()).put("approved_by",s.userId),s)
+     amcApprovalTarget=null;notice="AMC approved. Start date: "+displayBizDate(approved.toString(),dateFormat)+" · Completion date: "+displayBizDate(approved.plusYears(1).toString(),dateFormat)+". Preventive visits have been scheduled."
+     load("AMC & Warranty")
+    }catch(e:Exception){error=e.message?: "AMC approval failed."};loading=false}
+   }
+  }){Text("Confirm approval")}},dismissButton={TextButton(onClick={amcApprovalTarget=null}){Text("Cancel")}})
+ }
+ if(visitAssignTarget!=null){
+  val visit=visitAssignTarget!!
+  AlertDialog(onDismissRequest={visitAssignTarget=null},title={Text("Assign service visit",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(Modifier.heightIn(max=380.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
+    Text("Customer: "+visit.optString("customer_name").ifBlank{"Customer"},color=Color.Gray)
+    Text("Due: "+displayBizDate(visit.optString("due_date"),dateFormat),color=Blue)
+    employeeRows.forEach{employee->
+     val userId=employee.optString("user_id")
+     Row(Modifier.fillMaxWidth().clickable{visitAssignSelected=userId}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+      RadioButton(selected=visitAssignSelected==userId&&userId.isNotBlank(),onClick={visitAssignSelected=userId},enabled=userId.isNotBlank())
+      Column{Text(employee.optString("full_name"),color=Navy,fontWeight=FontWeight.SemiBold);Text(employee.optString("designation"),color=Color.Gray,style=MaterialTheme.typography.bodySmall)}
+     }
+    }
+   }
+  },confirmButton={TextButton(enabled=!loading&&visitAssignSelected.isNotBlank(),onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{
+   api.updateRecord("service_visits",visit.getString("id"),JSONObject().put("assigned_to",visitAssignSelected).put("status","assigned"),s)
+   visitAssignTarget=null;notice="Service visit assigned.";load("Service Visits")
+  }catch(e:Exception){error=e.message?: "Could not assign service visit."};loading=false}}){Text("Assign")}},dismissButton={TextButton(onClick={visitAssignTarget=null}){Text("Cancel")}})
+ }
+ if(visitCompleteTarget!=null){
+  val visit=visitCompleteTarget!!
+  AlertDialog(onDismissRequest={visitCompleteTarget=null},title={Text("Complete service visit",color=Navy,fontWeight=FontWeight.Bold)},text={
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Text(visit.optString("customer_name").ifBlank{"Customer"}+" · "+visit.optString("site_name"),color=Color.Gray)
+    OutlinedTextField(visitCompletionNotes,{visitCompletionNotes=it},label={Text("Service report / work performed")},minLines=4,modifier=Modifier.fillMaxWidth())
+   }
+  },confirmButton={TextButton(enabled=!loading&&visitCompletionNotes.trim().length>=5,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{
+   api.updateRecord("service_visits",visit.getString("id"),JSONObject().put("status","completed").put("completion_notes",visitCompletionNotes.trim()).put("completed_at",Instant.now().toString()),s)
+   visitCompleteTarget=null;visitCompletionNotes="";notice="Service visit completion report submitted.";load("My Service Visits")
+  }catch(e:Exception){error=e.message?: "Could not submit service visit report."};loading=false}}){Text("Submit completion")}},dismissButton={TextButton(onClick={visitCompleteTarget=null}){Text("Cancel")}})
+ }
  if(deleteTarget!=null){val target=deleteTarget!!;AlertDialog(onDismissRequest={deleteTarget=null},title={Text("Delete "+page.removeSuffix("s")+"?")},text={Text("This permanently deletes this "+page.removeSuffix("s").lowercase()+" record and may also remove linked records. This cannot be undone.")},confirmButton={TextButton(enabled=!loading,onClick={val s=session?:return@TextButton;loading=true;scope.launch{try{api.deleteRecord(deleteTable,target.getString("id"),s);deleteTarget=null;notice="Complaint deleted.";load("Complaints")}catch(e:Exception){error=e.message?: "Delete failed."};loading=false}}){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={deleteTarget=null}){Text("Cancel")}})}
  if(selectedRecord!=null){
   val record=selectedRecord!!
