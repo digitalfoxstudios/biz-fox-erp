@@ -106,6 +106,21 @@ class MainActivity:ComponentActivity(){
  var employeePassword by remember{mutableStateOf("")}
  var customerName by remember{mutableStateOf("")}
  var customerPhone by remember{mutableStateOf("")}
+ var customerContactPerson by remember{mutableStateOf("")}
+ var customerEmail by remember{mutableStateOf("")}
+ var customerGstin by remember{mutableStateOf("")}
+ var customerFlat by remember{mutableStateOf("")}
+ var customerBuilding by remember{mutableStateOf("")}
+ var customerStreet by remember{mutableStateOf("")}
+ var customerArea by remember{mutableStateOf("")}
+ var customerLandmark by remember{mutableStateOf("")}
+ var customerCity by remember{mutableStateOf("")}
+ var customerState by remember{mutableStateOf("")}
+ var customerPincode by remember{mutableStateOf("")}
+ var customerCountry by remember{mutableStateOf("India")}
+ var customerLatitude by remember{mutableStateOf("")}
+ var customerLongitude by remember{mutableStateOf("")}
+ var customerLocationStatus by remember{mutableStateOf("")}
  var billingAddress by remember{mutableStateOf("")}
  var shippingAddress by remember{mutableStateOf("")}
  var sameAddress by remember{mutableStateOf(true)}
@@ -123,6 +138,20 @@ class MainActivity:ComponentActivity(){
  var editGenericField3 by remember{mutableStateOf("")}
  var editCustomerName by remember{mutableStateOf("")}
  var editCustomerPhone by remember{mutableStateOf("")}
+ var editCustomerContactPerson by remember{mutableStateOf("")}
+ var editCustomerEmail by remember{mutableStateOf("")}
+ var editCustomerGstin by remember{mutableStateOf("")}
+ var editCustomerFlat by remember{mutableStateOf("")}
+ var editCustomerBuilding by remember{mutableStateOf("")}
+ var editCustomerStreet by remember{mutableStateOf("")}
+ var editCustomerArea by remember{mutableStateOf("")}
+ var editCustomerLandmark by remember{mutableStateOf("")}
+ var editCustomerCity by remember{mutableStateOf("")}
+ var editCustomerState by remember{mutableStateOf("")}
+ var editCustomerPincode by remember{mutableStateOf("")}
+ var editCustomerCountry by remember{mutableStateOf("India")}
+ var editCustomerLatitude by remember{mutableStateOf("")}
+ var editCustomerLongitude by remember{mutableStateOf("")}
  var editBillingAddress by remember{mutableStateOf("")}
  var editShippingAddress by remember{mutableStateOf("")}
  var editCustomerStatus by remember{mutableStateOf("active")}
@@ -215,6 +244,15 @@ class MainActivity:ComponentActivity(){
  var dateFormat by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getString("date_format","dd MMM yyyy")?:"dd MMM yyyy")}
  var notificationsEnabled by remember{mutableStateOf(context.getSharedPreferences("bizfox_preferences",android.content.Context.MODE_PRIVATE).getBoolean("notifications_enabled",true))}
  val scope= rememberCoroutineScope()
+ fun captureCustomerLocation(){
+  try{val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
+   if(android.os.Build.VERSION.SDK_INT>=30){manager.getCurrentLocation(LocationManager.GPS_PROVIDER,CancellationSignal(),context.mainExecutor){location:Location?->
+    if(location==null)customerLocationStatus="Could not get a GPS fix. Enter the address manually."
+    else{customerLatitude=location.latitude.toString();customerLongitude=location.longitude.toString();customerLocationStatus="Map coordinates captured.";scope.launch{try{val a=withContext(kotlinx.coroutines.Dispatchers.IO){@Suppress("DEPRECATION") Geocoder(context,Locale.getDefault()).getFromLocation(location.latitude,location.longitude,1)?.firstOrNull()};if(a!=null){if(customerArea.isBlank())customerArea=listOfNotNull(a.subLocality,a.thoroughfare).distinct().joinToString(", ");if(customerCity.isBlank())customerCity=a.locality?:a.subAdminArea.orEmpty();if(customerState.isBlank())customerState=a.adminArea.orEmpty();if(customerPincode.isBlank())customerPincode=a.postalCode.orEmpty();if(customerCountry.isBlank())customerCountry=a.countryName.orEmpty()}}catch(_:Exception){}}}
+   }}else{val location=manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(location==null)customerLocationStatus="GPS fix unavailable. Enter the address manually." else{customerLatitude=location.latitude.toString();customerLongitude=location.longitude.toString();customerLocationStatus="Last known map coordinates captured."}}
+  }catch(e:SecurityException){customerLocationStatus="Location permission is required."}catch(e:Exception){customerLocationStatus=e.message?: "Could not capture location."}
+ }
+ val customerLocationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){p->if(p[Manifest.permission.ACCESS_FINE_LOCATION]==true||p[Manifest.permission.ACCESS_COARSE_LOCATION]==true)captureCustomerLocation()else customerLocationStatus="Location permission denied. Manual address entry is available."}
  fun captureSiteLocation(){
   try{
    val manager=context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
@@ -399,7 +437,7 @@ class MainActivity:ComponentActivity(){
  }else{
   val menu=when(role){
 "admin"->listOf("Dashboard","Tasks & Work","Complaints","Employees","Customers","Work Sites","Attendance","Leave Requests","Salary Management","Salary Payments","Quotations","Invoices","Reports","Documents","Profile","Chat","Expenses","Expense Reports")
-"staff"->listOf("Dashboard","My Tasks","Complaints","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
+"staff"->listOf("Dashboard","My Tasks","Complaints","Customers","My Reports","Expenses","Expense Reports","Attendance","Leave Requests","Salary","Documents","Profile","Chat")
    else->listOf("Dashboard","My Complaints","Work Sites","Quotations","Invoices","Profile","Chat")
   }
   ModalNavigationDrawer(
@@ -487,7 +525,7 @@ class MainActivity:ComponentActivity(){
    if(notice.isNotBlank())Text(notice,color=Color(0xFF237447),modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
    if(createMode.isNotBlank()){
     Column(Modifier.fillMaxSize().padding(16.dp).background(Color.White,RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
-     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Add customer";"site"->"Add work site";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+     Text(when(createMode){"task"->"Create task";"employee"->"Add employee";"customer"->"Customer onboarding";"site"->"Add work site";else->"New complaint"},color=Navy,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(12.dp))
      if(createMode=="customer"){
       OutlinedTextField(customerName,{customerName=it},label={Text("Customer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -925,13 +963,15 @@ class MainActivity:ComponentActivity(){
             context.startActivity(Intent(Intent.ACTION_VIEW,uri))
            },modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=5.dp)){Icon(Icons.Default.Map,null,Modifier.size(17.dp));Spacer(Modifier.width(5.dp));Text("Navigate")}
           }
-           if (role == "admin" && page in listOf("Customers", "Employees", "Tasks & Work", "Complaints")) {
+           if (role in listOf("admin","staff") && page in listOf("Customers", "Employees", "Tasks & Work", "Complaints")) {
             Button(
              onClick = {
               if (page == "Customers") {
                editCustomer = row
                editCustomerName = row.optString("customer_name")
                editCustomerPhone = row.optString("phone")
+               editCustomerContactPerson=row.optString("contact_person");editCustomerEmail=row.optString("email");editCustomerGstin=row.optString("gstin")
+               editCustomerFlat=row.optString("flat_number");editCustomerBuilding=row.optString("building_name");editCustomerStreet=row.optString("street");editCustomerArea=row.optString("area");editCustomerLandmark=row.optString("landmark");editCustomerCity=row.optString("city");editCustomerState=row.optString("state");editCustomerPincode=row.optString("pincode");editCustomerCountry=row.optString("country").ifBlank{"India"};editCustomerLatitude=row.optString("latitude").takeUnless{it=="null"}.orEmpty();editCustomerLongitude=row.optString("longitude").takeUnless{it=="null"}.orEmpty()
                editBillingAddress = row.optString("billing_address")
                editShippingAddress = row.optString("shipping_address")
                editCustomerStatus = row.optString("status").ifBlank { "active" }
@@ -1040,7 +1080,7 @@ class MainActivity:ComponentActivity(){
      }
     }
     if(page=="Documents"&&role in listOf("admin","staff")){Button(onClick={documentPicker.launch(arrayOf("image/*","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain"))},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),enabled=!loading){Icon(Icons.Default.CloudUpload,null);Spacer(Modifier.width(8.dp));Text("Upload image or document")}}
-     if((role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Customers","Work Sites","Quotations","Invoices"))||(role=="customer"&&page in listOf("My Complaints","Work Sites"))){
+     if((role in listOf("admin","staff")&&page in listOf("Customers"))||(role=="admin"&&page in listOf("Tasks & Work","Complaints","Employees","Work Sites","Quotations","Invoices"))||(role=="customer"&&page in listOf("My Complaints","Work Sites"))){
      Button(onClick={createMode=when(page){"Tasks & Work"->"task";"Employees"->"employee";"Customers"->"customer";"Work Sites"->"site";"Quotations"->"quotation";"Invoices"->"invoice";else->"complaint"};if(page=="Quotations"||page=="Invoices"||page=="Tasks & Work"||page=="Complaints"){selectedCustomerId="";selectedSiteId="";documentItem="";documentQuantity="1";documentRate="";documentTax="0";documentDiscount="0";scope.launch{try{val s=session?:return@launch;customerOptions=api.loadWorkspace(s,"Customers",role);if(page=="Tasks & Work"||page=="Complaints")siteRows=api.loadCustomerSites(s,"admin")}catch(e:Exception){error=e.message?: "Could not load customers and work sites"}}};title="";description="";employeeName="";employeeDesignation="";employeeUsername="";employeePassword="";customerName="";customerPhone="";billingAddress="";shippingAddress="";sameAddress=true;customerUsername="";customerPassword="";siteName="";siteAddress="";siteContactPerson="";siteContactPhone="";siteNotes="";selectedSiteId="";if(page=="Work Sites")selectedCustomerId="";notice="";error="";if(page=="Work Sites"&&role=="admin"){scope.launch{try{customerOptions=api.loadWorkspace(session!!,"Customers","admin")}catch(e:Exception){error=e.message?: "Could not load customers"}}};if(page=="Work Sites"&&role=="customer"){scope.launch{try{siteRows=api.loadCustomerSites(session!!,role)}catch(e:Exception){error=e.message?: "Could not load work sites"}}};if(page=="My Complaints"&&role=="customer"){scope.launch{try{siteRows=api.loadCustomerSites(session!!,role)}catch(e:Exception){error=e.message?: "Could not load work sites"}}}},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(when(page){"Tasks & Work"->"Create task";"Employees"->"Add employee";"Customers"->"Add customer";"Work Sites"->"Add work site";"Quotations"->"Create quotation";"Invoices"->"Create invoice";else->"New complaint"})}
     }
     if(role=="staff"&&page=="My Tasks"){
