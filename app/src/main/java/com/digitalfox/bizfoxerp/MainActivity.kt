@@ -1292,7 +1292,7 @@ class MainActivity:ComponentActivity(){
           val entries=api.loadWorkspace(s,"Expenses","staff").filter{it.optString("status")=="draft"&&runCatching{val d=LocalDate.parse(it.optString("expense_date"));!d.isBefore(from)&&!d.isAfter(to)}.getOrDefault(false)}
           if(entries.isEmpty())throw IllegalStateException("No unsubmitted expenses found in this date range.")
           val reportId=java.util.UUID.randomUUID().toString();val org=api.organizationId(s)
-          val report=JSONObject().put("id",reportId).put("organization_id",org).put("employee_id",s.userId).put("employee_name",name).put("from_date",from.toString()).put("to_date",to.toString()).put("status","draft")
+          val report=JSONObject().put("id",reportId).put("organization_id",org).put("employee_id",api.employeeId(s)).put("employee_name",name).put("from_date",from.toString()).put("to_date",to.toString()).put("status","draft")
           api.insertRecord("expense_reports",report,s)
           entries.forEach{api.updateRecord("task_expenses",it.getString("id"),JSONObject().put("expense_report_id",reportId),s)}
           api.updateRecord("expense_reports",reportId,JSONObject().put("status","submitted").put("submitted_at",Instant.now().toString()),s)
