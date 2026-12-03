@@ -102,6 +102,20 @@ class NativeBizFoxApi(context:Context){
   return if(rows.length()>0)rows.getJSONObject(0).optString("id").takeIf{it.isNotBlank()} else null
  }
 
+ suspend fun loadMyCustomerProfile(s:NativeSession):JSONObject{
+  val cid=customerId(s)?:throw IOException("Customer account is not linked to a profile.")
+  val rows=array("/rest/v1/customers?select=*&id=eq.$cid&limit=1",s.accessToken)
+  if(rows.length()==0)throw IOException("Customer profile was not found.")
+  return rows.getJSONObject(0)
+ }
+
+ suspend fun saveMyCustomerProfile(payload:JSONObject,s:NativeSession):JSONObject{
+  val cid=customerId(s)?:throw IOException("Customer account is not linked to a profile.")
+  val saved=updateRecord("customers",cid,payload,s)
+  if(saved.length()==0)throw IOException("Customer details were not saved.")
+  return saved.getJSONObject(0)
+ }
+
  suspend fun loadCustomerSites(s:NativeSession,role:String):List<JSONObject>{
   val org=organizationId(s)
   val cid=if(role=="customer")customerId(s) else null
